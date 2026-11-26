@@ -83,6 +83,7 @@ $app->middleware([
 $app->routeMiddleware([
     'auth' => App\Http\Middleware\Authenticate::class,
     'cors' => App\Http\Middleware\CorsMiddleware::class,
+    'jwt' => App\Http\Middleware\JwtAuth::class,
 ]);
 
 /*

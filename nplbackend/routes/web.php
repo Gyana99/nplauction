@@ -6,19 +6,20 @@
 |--------------------------------------------------------------------------
 | NPL API routes
 |--------------------------------------------------------------------------
-| Existing endpoints keep their URLs and request shapes.
-| Phase 3 additions are marked. Admin/team routes are NOT protected yet —
-| Phase 4 adds JWT auth + role middleware.
+| Existing endpoints keep their URLs and request shapes. Since Phase 4 every
+| non-public route needs "Authorization: Bearer <token>" from /login or /player/login.
+|
+| Roles (admin.rollid): 1 = organiser, 2 = team owner, 0 = viewer; "player" = registered player.
+| For staff tokens the server fills adminid / teamid / admin / created_by from the token.
 */
 
 $router->get('/', function () use ($router) {
     return $router->app->version();
 });
 
-// Uploaded images, at the URL the Angular apps already use (Phase 3).
+// ---------------- Public (no login) ----------------
 $router->get('/storage/uploads/{folder}/{file}', 'MediaController@show');
 
-// Public website, read-only (Phase 3).
 $router->group(['prefix' => 'public'], function () use ($router) {
     $router->get('/players', 'PublicController@players');
     $router->get('/players/{key}', 'PublicController@player');
@@ -29,36 +30,51 @@ $router->group(['prefix' => 'public'], function () use ($router) {
 });
 
 $router->group(['middleware' => 'cors'], function () use ($router) {
-    // Registration + login
     $router->post('/registration', 'RegistrationController@registration');
     $router->post('/login', 'LoginController@login');
+    $router->post('/player/login', 'PlayerAuthController@login');
 
-    // Players (admin)
-    $router->post('/allplyer', 'RegistrationController@allPlayer');
-    $router->post('/accept', 'RegistrationController@accept');
-    $router->post('/reject', 'RegistrationController@reject');                 // Phase 3
-    $router->post('/updatePlayer', 'RegistrationController@updatePlayer');
-    $router->post('/deletePlyer', 'TeamController@deletePlyer');
+    // ---------------- Any staff member (viewer, organiser, team owner) ----------------
+    $router->group(['middleware' => 'jwt:0,1,2'], function () use ($router) {
+        $router->post('/me', 'LoginController@me');
+        $router->post('/allplyer', 'RegistrationController@allPlayer');
+        $router->post('/viewTeam', 'TeamController@viewTeam');
+        $router->post('/bidHistory', 'TeamController@bidHistory');
+        $router->post('/getSettings', 'LeagueAdminController@getSettings');
+    });
 
-    // Teams
-    $router->post('/addteam', 'TeamController@addteam');
-    $router->post('/viewTeam', 'TeamController@viewTeam');
-    $router->post('/updateTeam', 'TeamController@updateTeam');
-    $router->post('/giveAmount', 'TeamController@giveAmount');
-    $router->post('/mypointandhistry', 'TeamController@mypointandhistry');
-    $router->post('/assignRole', 'TeamController@assignRole');
+    // ---------------- Organiser only ----------------
+    $router->group(['middleware' => 'jwt:1'], function () use ($router) {
+        $router->post('/accept', 'RegistrationController@accept');
+        $router->post('/reject', 'RegistrationController@reject');
+        $router->post('/updatePlayer', 'RegistrationController@updatePlayer');
+        $router->post('/deletePlyer', 'TeamController@deletePlyer');
+        $router->post('/admin/player-reset-password', 'PlayerAuthController@adminReset');
 
-    // Auction
-    $router->post('/updateBiding', 'TeamController@updateBiding');
-    $router->post('/markUnsold', 'TeamController@markUnsold');                   // Phase 3
-    $router->post('/undoSale', 'TeamController@undoSale');                       // Phase 3
-    $router->post('/bidHistory', 'TeamController@bidHistory');                   // Phase 3
+        $router->post('/addteam', 'TeamController@addteam');
+        $router->post('/updateTeam', 'TeamController@updateTeam');
+        $router->post('/giveAmount', 'TeamController@giveAmount');
 
-    // Fixtures, Playing XI, settings (Phase 3)
-    $router->post('/saveFixture', 'LeagueAdminController@saveFixture');
-    $router->post('/deleteFixture', 'LeagueAdminController@deleteFixture');
-    $router->post('/getPlayingXi', 'LeagueAdminController@getPlayingXi');
-    $router->post('/savePlayingXi', 'LeagueAdminController@savePlayingXi');
-    $router->post('/getSettings', 'LeagueAdminController@getSettings');
-    $router->post('/updateSettings', 'LeagueAdminController@updateSettings');
+        $router->post('/updateBiding', 'TeamController@updateBiding');
+        $router->post('/markUnsold', 'TeamController@markUnsold');
+        $router->post('/undoSale', 'TeamController@undoSale');
+
+        $router->post('/saveFixture', 'LeagueAdminController@saveFixture');
+        $router->post('/deleteFixture', 'LeagueAdminController@deleteFixture');
+        $router->post('/updateSettings', 'LeagueAdminController@updateSettings');
+    });
+
+    // ---------------- Team owner only (acts on the owner's own team) ----------------
+    $router->group(['middleware' => 'jwt:2'], function () use ($router) {
+        $router->post('/mypointandhistry', 'TeamController@mypointandhistry');
+        $router->post('/assignRole', 'TeamController@assignRole');
+        $router->post('/getPlayingXi', 'LeagueAdminController@getPlayingXi');
+        $router->post('/savePlayingXi', 'LeagueAdminController@savePlayingXi');
+    });
+
+    // ---------------- Registered player ----------------
+    $router->group(['middleware' => 'jwt:player'], function () use ($router) {
+        $router->get('/player/me', 'PlayerAuthController@me');
+        $router->post('/player/change-password', 'PlayerAuthController@changePassword');
+    });
 });
