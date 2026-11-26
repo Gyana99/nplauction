@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ImageStore;
+use App\Support\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Laravel\Lumen\Routing\Controller as BaseController;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
 use Exception;
 use Carbon\Carbon;
@@ -12,116 +15,181 @@ use Illuminate\Support\Facades\File;
 
 class RegistrationController extends Controller
 {
+    public const PLAYER_TYPES = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket Keeper'];
+    public const BATTING_STYLES = ['Right Handed', 'Left Handed'];
+    public const BOWLING_STYLES = ['Right Arm Fast', 'Left Arm Fast', 'Right Arm Medium', 'Left Arm Medium', 'Right Arm Spin', 'Left Arm Spin', 'Not Applicable'];
+    public const GENDERS = ['Male', 'Female', 'Other'];
+    public const CATEGORIES = ['Senior', 'U-19', 'Icon'];
+    public const AVAILABILITY = ['Full Season', 'Weekends Only', 'Partial'];
+
+    /**
+     * Public player registration.
+     * Validates every field server-side, blocks duplicate mobile/email (409), stores the photo,
+     * hashes the password and returns the new Player Registration ID (e.g. NPL26-0005).
+     */
     public function registration(Request $request)
     {
-        //return Carbon::now()->toDateTimeString();
-        // 1. Basic validation (you can expand this)
-        $name = $request->input('name');
-        $mobile = $request->input('mobile_no');
-        $age = $request->input('age');
-        $playerType = $request->input('type_of_player');
-        $photoData = $request->input('photo'); // expect data:image/jpeg;base64,/9j...
-
-        if (!$name || !$mobile || !$age) {
-            return response()->json(['status' => 'error', 'message' => 'Missing required fields'], 422);
+        if (Settings::get('registration_open') !== '1') {
+            return response()->json(['status' => false, 'message' => 'Registrations are closed.'], 403);
         }
 
-        // 2. If no photo provided, insert DB row with null or default path
-        if (!$photoData) {
-            $insertId = DB::table('player_registration')->insertGetId([
-                'name' => $name,
-                'mobile_no' => $mobile,
-                'age' => $age,
-                'type_of_player' => $playerType,
-                'photo' => null,
-                'created_at' => Carbon::now()->toDateTimeString(),
-                //'updated_at' => Carbon::now()->toDateTimeString()
-            ]);
-
-            $row = DB::table('player_registration')->where('id', $insertId)->first();
-            return response()->json(['status' => 'ok', 'data' => $row], 201);
+        $mobile = '/^[6-9][0-9]{9}$/';
+        $validator = Validator::make($request->all(), [
+            'name'                => ['required', 'string', 'min:3', 'max:100', "regex:/^[A-Za-z][A-Za-z .'-]*$/"],
+            'dob'                 => ['required', 'date_format:Y-m-d', 'before:today'],
+            'gender'              => ['required', Rule::in(self::GENDERS)],
+            'mobile_no'           => ['required', "regex:$mobile"],
+            'whatsapp_no'         => ['required', "regex:$mobile"],
+            'email'               => ['required', 'email', 'max:150'],
+            'address'             => ['required', 'string', 'min:10', 'max:300'],
+            'district'            => ['required', 'string', 'max:80'],
+            'state'               => ['required', 'string', 'max:80'],
+            'photo'               => ['required', 'string'],
+            'type_of_player'      => ['required', Rule::in(self::PLAYER_TYPES)],
+            'batting_style'       => ['required', Rule::in(self::BATTING_STYLES)],
+            'bowling_style'       => ['required', Rule::in(self::BOWLING_STYLES)],
+            'previous_team'       => ['nullable', 'string', 'max:100'],
+            'previous_tournament' => ['nullable', 'string', 'max:150'],
+            'prev_matches'        => ['nullable', 'integer', 'min:0', 'max:2000'],
+            'prev_runs'           => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'highest_score'       => ['nullable', 'regex:/^[0-9]{1,3}\*?$/'],
+            'batting_avg'         => ['nullable', 'numeric', 'min:0', 'max:500'],
+            'prev_wickets'        => ['nullable', 'integer', 'min:0', 'max:5000'],
+            'best_bowling'        => ['nullable', 'regex:/^[0-9]{1,2}\/[0-9]{1,3}$/'],
+            'bowling_avg'         => ['nullable', 'numeric', 'min:0', 'max:500'],
+            'experience'          => ['nullable', 'string', 'max:1000'],
+            'category'            => ['nullable', Rule::in(array_merge([''], self::CATEGORIES))],
+            'availability'        => ['required', Rule::in(self::AVAILABILITY)],
+            'preferred_position'  => ['nullable', 'string', 'max:40'],
+            'emergency_contact'   => ['required', "regex:$mobile"],
+            'password'            => ['required', 'string', 'min:8', 'max:64', 'regex:/[A-Za-z]/', 'regex:/[0-9]/', 'confirmed'],
+            'terms_accepted'      => ['accepted'],
+        ], [
+            'mobile_no.regex' => 'Enter a valid 10-digit Indian mobile number.',
+            'whatsapp_no.regex' => 'Enter a valid 10-digit WhatsApp number.',
+            'emergency_contact.regex' => 'Enter a valid 10-digit emergency contact number.',
+            'password.regex' => 'Password must contain letters and numbers.',
+            'terms_accepted.accepted' => 'You must accept the terms and conditions.',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['status' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
         }
 
+        // Age rules come from settings.
+        $age = Carbon::parse($request->input('dob'))->age;
+        $minAge = Settings::int('min_age');
+        $maxAge = Settings::int('max_age');
+        if ($age < $minAge || $age > $maxAge) {
+            $msg = "Players must be between {$minAge} and {$maxAge} years old.";
+            return response()->json(['status' => false, 'message' => $msg, 'errors' => ['dob' => [$msg]]], 422);
+        }
+
+        // Duplicate registration check (rejected registrations may register again).
+        $email = strtolower(trim($request->input('email')));
+        $dupes = [];
+        $active = fn () => DB::table('player_registration')->where('status', '!=', 2);
+        if ($active()->where('mobile_no', $request->input('mobile_no'))->exists()) {
+            $dupes['mobile_no'] = ['This mobile number is already registered.'];
+        }
+        if ($active()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
+            $dupes['email'] = ['This email address is already registered.'];
+        }
+        if ($dupes) {
+            return response()->json(['status' => false, 'message' => 'You have already registered. Log in to check your status.', 'errors' => $dupes], 409);
+        }
+
+        $saved = ImageStore::saveDataUrl($request->input('photo'), 'playerimage');
+        if (!$saved['ok']) {
+            return response()->json(['status' => false, 'message' => $saved['error'], 'errors' => ['photo' => [$saved['error']]]], 422);
+        }
+
+        $nullIfEmpty = fn ($v) => ($v === '' || $v === null) ? null : $v;
+        DB::beginTransaction();
         try {
-            // 3. Parse data URI: data:[<mime>][;base64],<data>
-            if (!preg_match('/^data:(image\/[a-zA-Z]+);base64,(.*)$/', $photoData, $matches)) {
-                return response()->json(['status' => 'error', 'message' => 'Invalid image data format'], 422);
-            }
-
-            $mime = $matches[1];            // e.g. image/jpeg
-            $base64 = $matches[2];          // base64 string (without data:prefix)
-
-            // 4. Map mime to extension (allow jpg, jpeg, png)
-            $map = [
-                'image/jpeg' => 'jpg',
-                'image/jpg'  => 'jpg',
-                'image/png'  => 'png'
-            ];
-            if (!isset($map[$mime])) {
-                return response()->json(['status' => 'error', 'message' => 'Only JPG and PNG images allowed'], 422);
-            }
-            $ext = $map[$mime];
-
-            // 5. Optional: check size (in bytes). base64 length -> bytes roughly = (len * 3)/4
-            $decodedLength = (int) (strlen($base64) * 3 / 4);
-            $maxBytes = 5 * 1024 * 1024; // 5 MB
-            if ($decodedLength > $maxBytes) {
-                return response()->json(['status' => 'error', 'message' => 'Image exceeds 5MB limit'], 422);
-            }
-
-            // 6. Decode base64 safely
-            $imageData = base64_decode($base64);
-            if ($imageData === false) {
-                return response()->json(['status' => 'error', 'message' => 'Base64 decode failed'], 422);
-            }
-
-            // 7. Prepare destination directory (public/storage/uploads/playerimage)
-            //    You can change this to storage_path('app/public/player_images') as needed.
-            $destinationDir = storage_path('uploads/playerimage');
-
-            if (!is_dir($destinationDir)) {
-                // create with recursive permissions
-                mkdir($destinationDir, 0755, true);
-            }
-
-            // 8. Generate a unique filename
-            $filename = time() . '_' . Str::random(8) . '.' . $ext;
-            $filePath = $destinationDir . DIRECTORY_SEPARATOR . $filename;
-
-            // 9. Save file
-            file_put_contents($filePath, $imageData);
-
-            // 10. Build the stored path you want to save to DB
-            // For example: "storage/uploads/playerimage/yourfile.jpg"
-            $dbPath =  $filename;
-
-            // 11. Insert into DB (adjust column names to match your table)
-            $insertId = DB::table('player_registration')->insertGetId([
-                'name'  => $name,
-                'mobile_no' => $mobile,
-                'age'   => $age,
-                'type_of_player'  => $playerType,
-                'photo' => $dbPath,
-                'created_at' => Carbon::now()->toDateTimeString(),
-                //'updated_at' => Carbon::now()->toDateTimeString()
+            $now = Carbon::now()->toDateTimeString();
+            $id = DB::table('player_registration')->insertGetId([
+                'name'                => trim($request->input('name')),
+                'mobile_no'           => $request->input('mobile_no'),
+                'whatsapp_no'         => $request->input('whatsapp_no'),
+                'email'               => $email,
+                'address'             => trim($request->input('address')),
+                'district'            => trim($request->input('district')),
+                'state'               => $request->input('state'),
+                'age'                 => $age,
+                'dob'                 => $request->input('dob'),
+                'gender'              => $request->input('gender'),
+                'photo'               => $saved['file'],
+                'base_price'          => Settings::int('default_base_price'),
+                'type_of_player'      => $request->input('type_of_player'),
+                'batting_style'       => $request->input('batting_style'),
+                'bowling_style'       => $request->input('bowling_style'),
+                'previous_team'       => $nullIfEmpty($request->input('previous_team')),
+                'previous_tournament' => $nullIfEmpty($request->input('previous_tournament')),
+                'prev_matches'        => $nullIfEmpty($request->input('prev_matches')),
+                'prev_runs'           => $nullIfEmpty($request->input('prev_runs')),
+                'highest_score'       => $nullIfEmpty($request->input('highest_score')),
+                'batting_avg'         => $nullIfEmpty($request->input('batting_avg')),
+                'prev_wickets'        => $nullIfEmpty($request->input('prev_wickets')),
+                'best_bowling'        => $nullIfEmpty($request->input('best_bowling')),
+                'bowling_avg'         => $nullIfEmpty($request->input('bowling_avg')),
+                'experience'          => $nullIfEmpty($request->input('experience')),
+                'category'            => $nullIfEmpty($request->input('category')),
+                'availability'        => $request->input('availability'),
+                'preferred_position'  => $nullIfEmpty($request->input('preferred_position')),
+                'emergency_contact'   => $request->input('emergency_contact'),
+                'password_hash'       => app('hash')->make($request->input('password')),
+                'terms_accepted_at'   => $now,
+                'status'              => 0,
+                'created_at'          => $now,
             ]);
-
-            $row = DB::table('player_registration')->where('id', $insertId)->first();
-
-            return response()->json(['status' => '200']);
+            $regNo = sprintf('NPL%02d-%04d', Settings::int('season_year') % 100, $id);
+            DB::table('player_registration')->where('id', $id)->update(['registration_no' => $regNo]);
+            DB::commit();
         } catch (Exception $e) {
-            // log error if you have logger
-            // Log::error($e->getMessage());
-            return response()->json(['status' => 'error', 'message' => 'Server error', 'detail' => $e->getMessage()], 500);
+            DB::rollBack();
+            ImageStore::delete($saved['file'], 'playerimage');
+            return response()->json(['status' => false, 'message' => 'Server error, please try again.', 'error' => $e->getMessage()], 500);
         }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Registration submitted. Your status is Pending.',
+            'registration_no' => $regNo,
+            'data' => ['id' => $id, 'registration_no' => $regNo, 'name' => trim($request->input('name')), 'status' => 0],
+        ], 201);
     }
+
+    /** Reject a registration (status 2) with an optional reason shown to the player. */
+    public function reject(Request $request)
+    {
+        $id = (int) $request->input('id');
+        $player = DB::table('player_registration')->where('id', $id)->first();
+        if (!$player) {
+            return response()->json(['status' => false, 'message' => 'Player not found'], 404);
+        }
+        if ($player->auction_status === 'sold') {
+            return response()->json(['status' => false, 'message' => 'A sold player cannot be rejected.'], 409);
+        }
+        DB::table('player_registration')->where('id', $id)->update([
+            'status' => 2,
+            'reject_reason' => mb_substr((string) $request->input('reason', ''), 0, 255) ?: null,
+            'updated_at' => Carbon::now()->toDateTimeString(),
+            'updated_by' => (int) $request->input('admin', 0),
+        ]);
+        return response()->json(['status' => true, 'message' => 'Player rejected']);
+    }
+
     public function allPlayer()
     {
         try {
             // Fetch all players
             $players = DB::table('player_registration')->orderBy('created_at', 'DESC')
                 ->orderBy('id', 'DESC')
-                ->get();
+                ->get()
+                ->map(function ($p) {
+                    unset($p->password_hash); // never send password hashes to any client
+                    return $p;
+                });
 
             return response()->json([
                 'status'  => true,
@@ -146,7 +214,7 @@ class RegistrationController extends Controller
 
             $update = DB::table('player_registration')
                 ->where('id', $id)
-                ->update(['status' => 1]);
+                ->update(['status' => 1, 'reject_reason' => null]);
 
             if (!$update) {
                 DB::rollBack();

@@ -8,8 +8,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\File;
-
-use function Laravel\Prompts\table;
+use App\Support\Settings;
 
 class TeamController extends Controller
 {
@@ -86,7 +85,7 @@ class TeamController extends Controller
         $logo = $team->logo;
 
         if ($request->logo && str_contains($request->logo, 'base64')) {
-            $logo = $this->saveBase64Image($request->logo, 'app/public/teams/logo');
+            $logo = $this->saveBase64Image($request->logo, 'uploads/logo');
         }
 
         /* =============================
@@ -95,7 +94,7 @@ class TeamController extends Controller
         $ownerImage = $team->woner_image;
 
         if ($request->woner_image && str_contains($request->woner_image, 'base64')) {
-            $ownerImage = $this->saveBase64Image($request->woner_image, 'app/public/teams/owner');
+            $ownerImage = $this->saveBase64Image($request->woner_image, 'uploads/owner');
         }
 
         /* =============================
@@ -138,7 +137,7 @@ class TeamController extends Controller
         // ✅ Update amount status
         DB::table('team')->where('id', $input['id'])->update([
             'amount_status' => 1,
-            'amount' => 5000,
+            'amount' => Settings::int('team_purse'),
             'created_by' => $input['created_by'],
             'updated_at' => Carbon::now()->toDateTimeString()
         ]);
@@ -374,88 +373,156 @@ class TeamController extends Controller
             ]);
         }
     }
+
+    /**
+     * Sell a player to a team (auction hammer).
+     * Checks: player approved and not already sold, team exists, bid >= base price,
+     * team can afford the bid, squad not full. Logged in bid_history.
+     */
     function updateBiding(Request $request)
     {
-        // $request->validate([
-        //     'player_id'  => 'required|integer',
-        //     'team_id'    => 'required|integer',
-        //     'bid_amount' => 'required|numeric|min:1'
-        // ]);
+        $validator = Validator::make($request->all(), [
+            'player_id'  => 'required|integer|min:1',
+            'team_id'    => 'required|integer|min:1',
+            'bid_amount' => 'required|integer|min:1',
+        ], [
+            'team_id.min' => 'Please select a team.',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['status' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
+        $playerId  = (int) $request->player_id;
+        $teamId    = (int) $request->team_id;
+        $bidAmount = (int) $request->bid_amount;
+        $adminId   = (int) $request->input('admin', 0) ?: null;
 
         DB::beginTransaction();
-
         try {
-            $playerId  = $request->player_id;
-            $teamId    = $request->team_id;
-            $bidAmount = $request->bid_amount;
-
-            // 🔹 Fetch player
-            $player = DB::table('player_registration')
-                ->where('id', $playerId)
-                ->lockForUpdate()
-                ->first();
-
+            $player = DB::table('player_registration')->where('id', $playerId)->lockForUpdate()->first();
             if (!$player) {
                 DB::rollBack();
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Player not found'
-                ], 404);
+                return response()->json(['status' => false, 'message' => 'Player not found'], 404);
+            }
+            if ((int) $player->status !== 1) {
+                DB::rollBack();
+                return response()->json(['status' => false, 'message' => 'Only approved players can be auctioned.'], 422);
+            }
+            if ($player->auction_status === 'sold' || (int) $player->occupied_price > 0) {
+                DB::rollBack();
+                return response()->json(['status' => false, 'message' => $player->name . ' has already been sold.'], 409);
             }
 
-            // 🔹 Fetch team
-            $team = DB::table('team')
-                ->where('id', $teamId)
-                ->first();
-
-
-
+            $team = DB::table('team')->where('id', $teamId)->lockForUpdate()->first();
             if (!$team) {
                 DB::rollBack();
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Team not found'
-                ], 404);
+                return response()->json(['status' => false, 'message' => 'Team not found'], 404);
             }
-            $subamount = $team->amount - $bidAmount;
-            DB::table('team')
-                ->where('id', $teamId)
-                ->update([
-                    'amount' => $subamount
-                ]);
-            // 🔹 Update player with final auction result
-            DB::table('player_registration')
-                ->where('id', $playerId)
-                ->update([
-                    'occupied_price' => $bidAmount,
-                    'team'           => $teamId,
-                    'status'         => 1, // SOLD
-                    'updated_at'     => Carbon::now()->toDateTimeString()
-                ]);
+            if ($bidAmount < (int) $player->base_price) {
+                DB::rollBack();
+                return response()->json(['status' => false, 'message' => 'Bid must be at least the base price (' . $player->base_price . ').'], 422);
+            }
+            if ($bidAmount > (int) $team->amount) {
+                DB::rollBack();
+                return response()->json(['status' => false, 'message' => $team->team_name . ' only has ' . $team->amount . ' points left.'], 422);
+            }
+            $squadMax = Settings::int('squad_max');
+            $squad = DB::table('player_registration')->where('team', $teamId)->where('auction_status', 'sold')->count();
+            if ($squad >= $squadMax) {
+                DB::rollBack();
+                return response()->json(['status' => false, 'message' => $team->team_name . ' already has a full squad (' . $squadMax . ').'], 422);
+            }
+
+            DB::table('team')->where('id', $teamId)->update(['amount' => (int) $team->amount - $bidAmount]);
+            DB::table('player_registration')->where('id', $playerId)->update([
+                'occupied_price' => $bidAmount,
+                'team'           => $teamId,
+                'status'         => 1,
+                'auction_status' => 'sold',
+                'updated_at'     => Carbon::now()->toDateTimeString(),
+                'updated_by'     => $adminId ?? 0,
+            ]);
+            DB::table('bid_history')->insert([
+                'player_id' => $playerId, 'team_id' => $teamId, 'amount' => $bidAmount,
+                'action' => 'sold', 'created_by' => $adminId,
+            ]);
 
             DB::commit();
 
-            // ✅ Final response
             return response()->json([
                 'status' => true,
                 'message' => 'Player sold successfully',
                 'data' => [
-                    'player_id'   => $player->id,
-                    'player_name' => $player->name,
-                    'team_id'     => $team->id,
-                    'team_name'   => $team->team_name,
-                    'bid_amount'  => $bidAmount
+                    'player_id'        => $player->id,
+                    'player_name'      => $player->name,
+                    'team_id'          => $team->id,
+                    'team_name'        => $team->team_name,
+                    'bid_amount'       => $bidAmount,
+                    'team_amount_left' => (int) $team->amount - $bidAmount,
                 ]
             ], 200);
         } catch (\Exception $e) {
-
             DB::rollBack();
-
-            return response()->json([
-                'status' => false,
-                'message' => 'Auction failed',
-                'error' => $e->getMessage()
-            ], 500);
+            return response()->json(['status' => false, 'message' => 'Auction failed', 'error' => $e->getMessage()], 500);
         }
+    }
+
+    /** Player went to auction but no team bought them. */
+    function markUnsold(Request $request)
+    {
+        $id = (int) $request->input('player_id');
+        $player = DB::table('player_registration')->where('id', $id)->first();
+        if (!$player || (int) $player->status !== 1) {
+            return response()->json(['status' => false, 'message' => 'Approved player not found'], 404);
+        }
+        if ($player->auction_status === 'sold') {
+            return response()->json(['status' => false, 'message' => 'Player is already sold; undo the sale first.'], 409);
+        }
+        DB::table('player_registration')->where('id', $id)->update(['auction_status' => 'unsold', 'updated_at' => Carbon::now()->toDateTimeString()]);
+        DB::table('bid_history')->insert(['player_id' => $id, 'action' => 'unsold', 'created_by' => (int) $request->input('admin', 0) ?: null]);
+
+        return response()->json(['status' => true, 'message' => $player->name . ' marked unsold']);
+    }
+
+    /** Reverse a sale: refund the team purse and put the player back in the pool. */
+    function undoSale(Request $request)
+    {
+        $id = (int) $request->input('player_id');
+        DB::beginTransaction();
+        try {
+            $player = DB::table('player_registration')->where('id', $id)->lockForUpdate()->first();
+            if (!$player || $player->auction_status !== 'sold') {
+                DB::rollBack();
+                return response()->json(['status' => false, 'message' => 'This player has not been sold.'], 422);
+            }
+            DB::table('team')->where('id', $player->team)->increment('amount', (int) $player->occupied_price);
+            DB::table('player_registration')->where('id', $id)->update([
+                'occupied_price' => 0, 'team' => 0, 'auction_status' => null, 'player_roll' => 'P',
+                'updated_at' => Carbon::now()->toDateTimeString(),
+            ]);
+            DB::table('playing_xi')->where('player_id', $id)->delete();
+            DB::table('bid_history')->insert([
+                'player_id' => $id, 'team_id' => $player->team, 'amount' => (int) $player->occupied_price,
+                'action' => 'undo', 'created_by' => (int) $request->input('admin', 0) ?: null,
+            ]);
+            DB::commit();
+            return response()->json(['status' => true, 'message' => 'Sale of ' . $player->name . ' reversed']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['status' => false, 'message' => 'Undo failed', 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /** Recent auction log (newest first). */
+    function bidHistory(Request $request)
+    {
+        $rows = DB::table('bid_history as b')
+            ->leftJoin('player_registration as p', 'p.id', '=', 'b.player_id')
+            ->leftJoin('team as t', 't.id', '=', 'b.team_id')
+            ->orderByDesc('b.id')
+            ->limit(min(200, max(1, (int) $request->input('limit', 50))))
+            ->get(['b.id', 'b.player_id', 'p.name as player_name', 'b.team_id', 't.team_name', 'b.amount', 'b.action', 'b.created_at']);
+
+        return response()->json(['status' => true, 'data' => $rows]);
     }
 }
