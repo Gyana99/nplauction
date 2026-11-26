@@ -10,14 +10,18 @@ import { CommonModule } from '@angular/common'; // For *ngIf
 import { ReactiveFormsModule } from '@angular/forms'; // For reactive forms
 import Swal from 'sweetalert2';
 import { RegistrationService } from '../services/registration.service';
-import { HttpClientModule } from '@angular/common/http';
+import {} from '@angular/common/http';
 import { finalize } from 'rxjs/operators';
 
 // Assuming a Standalone Component setup for modern Angular
 @Component({
   selector: 'app-player-registration',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, HttpClientModule],
+  imports: [CommonModule, ReactiveFormsModule, 
+// TODO: `HttpClientModule` should not be imported into a component directly.
+// Please refactor the code to add `provideHttpClient()` call to the provider list in the
+// application bootstrap logic and remove the `HttpClientModule` import from this component.
+HttpClientModule],
   templateUrl: './player-registration.component.html',
   styleUrls: ['./player-registration.component.scss'], // Use SCSS for structure/colors
 })
