@@ -1,0 +1,36 @@
+// NPL design tokens — the single source for colour, type and shape.
+// Colours follow the league badge: deep navy, pitch green, orange accent (+ badge gold for small details).
+
+$npl-navy-950: #071226;
+$npl-navy-900: #0b1b36;
+$npl-navy-800: #12284d;
+$npl-navy-700: #1b3766;
+$npl-navy-100: #e6ebf4;
+
+$npl-green-600: #15824a;
+$npl-green-500: #1e9e5a;
+$npl-green-100: #e3f5eb;
+
+$npl-orange-600: #d9640f;
+$npl-orange-500: #f47a20;
+$npl-orange-100: #fdeedf;
+
+$npl-gold-500: #d9a93a;
+
+$npl-ink: #142033;
+$npl-muted: #5b6b82;
+$npl-surface: #f4f6fa;
+$npl-white: #ffffff;
+
+$npl-font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+$npl-font-display: 'Barlow Condensed', 'Inter', system-ui, sans-serif;
+
+$npl-radius-sm: 0.375rem;
+$npl-radius: 0.625rem;
+$npl-radius-lg: 1rem;
+
+$npl-shadow-sm: 0 1px 2px rgba(11, 27, 54, 0.06), 0 1px 3px rgba(11, 27, 54, 0.08);
+$npl-shadow: 0 6px 20px rgba(11, 27, 54, 0.1);
+$npl-shadow-lg: 0 16px 40px rgba(11, 27, 54, 0.16);
+
+$npl-ease: cubic-bezier(0.2, 0.7, 0.2, 1);

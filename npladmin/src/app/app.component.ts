@@ -1,10 +1,12 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { UiService } from './core/services/ui.service';
 
 @Component({
   selector: 'app-root',
-  templateUrl: './app.component.html',
-  styleUrls: ['./app.component.scss']
+  template: '<router-outlet />',
 })
 export class AppComponent {
-  title = 'npladmin';
+  constructor() {
+    inject(UiService); // applies the saved light/dark theme
+  }
 }

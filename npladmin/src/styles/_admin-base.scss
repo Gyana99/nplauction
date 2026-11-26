@@ -1,0 +1,155 @@
+// Admin base layer: CSS variables, dark theme, and shared admin pieces.
+
+:root {
+  --npl-navy-950: #{$npl-navy-950};
+  --npl-navy-900: #{$npl-navy-900};
+  --npl-navy-800: #{$npl-navy-800};
+  --npl-navy-700: #{$npl-navy-700};
+  --npl-green: #{$npl-green-500};
+  --npl-green-dark: #{$npl-green-600};
+  --npl-green-soft: #{$npl-green-100};
+  --npl-orange: #{$npl-orange-500};
+  --npl-orange-dark: #{$npl-orange-600};
+  --npl-orange-soft: #{$npl-orange-100};
+  --npl-gold: #{$npl-gold-500};
+  --npl-surface: #{$npl-surface};
+  --npl-card: #fff;
+  --npl-muted: #{$npl-muted};
+  --npl-sidebar-w: 260px;
+  --npl-topbar-h: 64px;
+}
+
+[data-bs-theme='dark'] {
+  --bs-body-bg: #{$npl-navy-950};
+  --bs-body-color: #dfe6f1;
+  --bs-border-color: rgba(255, 255, 255, 0.1);
+  --bs-border-color-translucent: rgba(255, 255, 255, 0.1);
+  --bs-secondary-color: #9fb0c9;
+  --bs-tertiary-bg: #{$npl-navy-800};
+  --npl-surface: #{$npl-navy-950};
+  --npl-card: #{$npl-navy-900};
+  --npl-muted: #9fb0c9;
+  --npl-green-soft: rgba(30, 158, 90, 0.18);
+  --npl-orange-soft: rgba(244, 122, 32, 0.18);
+  .card, .modal-content, .dropdown-menu { --bs-card-bg: #{$npl-navy-900}; --bs-modal-bg: #{$npl-navy-900}; --bs-dropdown-bg: #{$npl-navy-900}; }
+  .table { --bs-table-bg: transparent; --bs-table-color: #dfe6f1; }
+  .btn-outline-primary {
+    --bs-btn-color: #dfe6f1; --bs-btn-border-color: rgba(255, 255, 255, 0.35);
+    --bs-btn-hover-bg: #{$npl-navy-700}; --bs-btn-hover-border-color: #{$npl-navy-700}; --bs-btn-hover-color: #fff;
+    --bs-btn-active-bg: #{$npl-navy-700}; --bs-btn-disabled-color: #9fb0c9;
+  }
+  .btn-primary { --bs-btn-bg: #{$npl-navy-700}; --bs-btn-border-color: #{$npl-navy-700}; }
+  .nav-tabs { --bs-nav-tabs-link-active-bg: #{$npl-navy-900}; --bs-nav-tabs-link-active-color: #fff; }
+  .form-control, .form-select { background-color: #{$npl-navy-900}; }
+}
+
+body { background: var(--npl-surface); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, .h1, .h2, .h3 { text-transform: uppercase; letter-spacing: 0.01em; }
+:focus-visible { outline: 3px solid rgba($npl-orange-500, 0.6); outline-offset: 2px; }
+.text-muted-npl { color: var(--npl-muted) !important; }
+
+// ---------- Page header ----------
+.page-head {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1.5rem;
+  h1 { font-size: clamp(1.5rem, 3vw, 2rem); margin: 0; }
+  p { margin: 0.25rem 0 0; color: var(--npl-muted); }
+}
+
+// ---------- Cards ----------
+.panel {
+  background: var(--npl-card); border: 1px solid var(--bs-border-color-translucent); border-radius: $npl-radius-lg;
+  box-shadow: $npl-shadow-sm;
+  > .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--bs-border-color-translucent);
+    h2 { font-size: 1.1rem; margin: 0; } }
+  > .panel-body { padding: 1.25rem; }
+}
+
+.kpi {
+  display: flex; align-items: center; gap: 1rem; padding: 1.1rem 1.25rem; height: 100%;
+  .kpi-icon { width: 3rem; height: 3rem; flex: none; border-radius: $npl-radius; display: grid; place-items: center; font-size: 1.35rem;
+    background: var(--npl-green-soft); color: $npl-green-600;
+    &.orange { background: var(--npl-orange-soft); color: $npl-orange-600; }
+    &.navy { background: rgba($npl-navy-700, 0.12); color: $npl-navy-700; }
+    &.red { background: rgba($danger, 0.12); color: $danger; } }
+  .kpi-value { font-family: $npl-font-display; font-weight: 800; font-size: 1.9rem; line-height: 1; }
+  .kpi-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--npl-muted); margin-top: 0.2rem; }
+}
+[data-bs-theme='dark'] .kpi .kpi-icon.navy { color: #9fb7e0; }
+
+// ---------- Avatars / badges ----------
+.avatar-sm {
+  width: 40px; height: 40px; border-radius: 50%; overflow: hidden; flex: none; display: grid; place-items: center;
+  background: var(--npl-navy-800); color: #fff; font-family: $npl-font-display; font-weight: 800; font-size: 0.95rem;
+  img { width: 100%; height: 100%; object-fit: cover; }
+  &.lg { width: 56px; height: 56px; font-size: 1.2rem; }
+}
+.badge-soft {
+  font-weight: 600; font-size: 0.75rem; padding: 0.35em 0.65em; border-radius: 999px;
+  &.pending { background: var(--npl-orange-soft); color: $npl-orange-600; }
+  &.approved, &.sold { background: var(--npl-green-soft); color: $npl-green-600; }
+  &.rejected { background: rgba($danger, 0.12); color: $danger; }
+  &.unsold { background: rgba($npl-muted, 0.15); color: var(--npl-muted); }
+  &.pool { background: rgba($npl-navy-700, 0.1); color: var(--bs-body-color); }
+}
+.role-chip { font-family: $npl-font-display; font-weight: 800; font-size: 0.75rem; letter-spacing: 0.05em; padding: 0.15rem 0.45rem; border-radius: 0.3rem;
+  background: var(--npl-orange); color: #fff; }
+
+// ---------- Tables ----------
+.table-npl {
+  margin: 0;
+  thead th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--npl-muted); font-weight: 600; white-space: nowrap;
+    background: transparent; border-bottom-width: 1px; }
+  td { vertical-align: middle; }
+  tbody tr { transition: background-color 0.12s; }
+  tbody tr:hover { background: rgba($npl-navy-700, 0.04); }
+}
+
+// ---------- Activity feed ----------
+.activity li { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--bs-border-color-translucent); }
+.activity li:last-child { border-bottom: 0; }
+.activity .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-top: 0.45rem; flex: none; background: var(--npl-muted);
+  &.sold { background: $npl-green-500; } &.undo { background: $npl-orange-500; } }
+
+// ---------- Empty / loading ----------
+.empty {
+  text-align: center; padding: 3rem 1rem; color: var(--npl-muted);
+  .bi { font-size: 2.25rem; color: $npl-green-500; display: block; margin-bottom: 0.5rem; }
+}
+.skeleton { background: rgba($npl-navy-700, 0.07); border-radius: $npl-radius; animation: npl-pulse 1.2s ease-in-out infinite; }
+@keyframes npl-pulse { 50% { opacity: 0.55; } }
+
+.btn-accent {
+  --bs-btn-color: #fff; --bs-btn-bg: #{$npl-orange-500}; --bs-btn-border-color: #{$npl-orange-500};
+  --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #{$npl-orange-600}; --bs-btn-hover-border-color: #{$npl-orange-600};
+  --bs-btn-active-bg: #{$npl-orange-600}; --bs-btn-disabled-bg: #{$npl-orange-500}; --bs-btn-disabled-border-color: #{$npl-orange-500};
+}
+.btn-icon { display: inline-flex; align-items: center; gap: 0.4rem; }
+
+// Modal backdrop for Angular-driven modals (no Bootstrap JS).
+.npl-modal-backdrop { position: fixed; inset: 0; background: rgba(7, 18, 38, 0.55); z-index: 1050; }
+.npl-modal {
+  position: fixed; inset: 0; z-index: 1055; display: flex; align-items: flex-start; justify-content: center; padding: 3rem 1rem; overflow-y: auto;
+  // Bootstrap's modal variables normally live on .modal, which this lightweight modal does not use.
+  --bs-modal-padding: 1.25rem;
+  --bs-modal-header-padding: 1rem 1.25rem;
+  --bs-modal-bg: var(--npl-card);
+  --bs-modal-border-color: var(--bs-border-color-translucent);
+  --bs-modal-border-width: 1px;
+  --bs-modal-border-radius: #{$npl-radius-lg};
+  --bs-modal-inner-border-radius: #{$npl-radius-lg};
+  --bs-modal-header-border-color: var(--bs-border-color);
+  --bs-modal-header-border-width: 1px;
+  --bs-modal-footer-border-color: var(--bs-border-color);
+  --bs-modal-footer-border-width: 1px;
+  --bs-modal-footer-gap: 0.5rem;
+  --bs-modal-title-line-height: 1.5;
+}
+.npl-modal .modal-content { max-width: 720px; width: 100%; box-shadow: $npl-shadow-lg; background: var(--npl-card); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+// SweetAlert2 in brand colours
+.swal2-styled.swal2-confirm { background-color: $npl-navy-800 !important; }
+.swal2-popup { font-family: $npl-font-body !important; border-radius: $npl-radius-lg !important; }

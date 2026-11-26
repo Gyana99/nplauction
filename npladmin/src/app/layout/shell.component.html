@@ -1,0 +1,51 @@
+<a class="visually-hidden-focusable btn btn-accent position-fixed m-2" style="z-index:2000" href="#admin-main">Skip to content</a>
+
+<aside class="sidebar" [class.open]="open()" aria-label="Admin navigation">
+  <a class="brand" routerLink="/dashboard">
+    <img src="assets/img/npl-logo-sm.png" alt="" width="42" height="40">
+    <span><strong>NPL 2026</strong><small>Admin portal</small></span>
+  </a>
+  <nav>
+    @for (g of nav(); track g.title) {
+      <p class="nav-title">{{ g.title }}</p>
+      <ul class="list-unstyled">
+        @for (i of g.items; track i.path) {
+          <li>
+            <a [routerLink]="i.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+              <i class="bi {{ i.icon }}" aria-hidden="true"></i> {{ i.label }}
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </nav>
+  <div class="sidebar-foot small">Narendrapur Prativa League · Season 5</div>
+</aside>
+@if (open()) { <div class="sidebar-backdrop" (click)="open.set(false)"></div> }
+
+<div class="main-col">
+  <header class="topbar">
+    <button type="button" class="btn btn-link text-body d-lg-none p-1" (click)="open.set(!open())" aria-label="Open navigation" [attr.aria-expanded]="open()">
+      <i class="bi bi-list fs-3" aria-hidden="true"></i>
+    </button>
+    <div class="ms-auto d-flex align-items-center gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle theme-btn" (click)="ui.toggleTheme()"
+              [attr.aria-label]="ui.theme() === 'light' ? 'Switch to dark theme' : 'Switch to light theme'">
+        <i class="bi" [class.bi-moon-stars]="ui.theme() === 'light'" [class.bi-sun]="ui.theme() === 'dark'" aria-hidden="true"></i>
+      </button>
+      <div class="user">
+        <span class="avatar-sm">{{ initials() }}</span>
+        <span class="d-none d-sm-flex flex-column lh-sm">
+          <strong>{{ auth.user()?.userId }}</strong>
+          <small class="text-muted-npl">{{ roleLabel() }}</small>
+        </span>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-danger btn-icon" (click)="auth.logout()">
+        <i class="bi bi-box-arrow-right" aria-hidden="true"></i><span class="d-none d-sm-inline">Logout</span>
+      </button>
+    </div>
+  </header>
+  <main id="admin-main" tabindex="-1" class="content">
+    <router-outlet />
+  </main>
+</div>

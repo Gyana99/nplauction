@@ -1,0 +1,119 @@
+<div class="page-head">
+  <div>
+    <h1>Dashboard</h1>
+    <p>Welcome back, {{ auth.user()?.userId }}. Here's where the league stands.</p>
+  </div>
+  @if (auth.isOrganiser()) {
+    <a class="btn btn-accent btn-icon" routerLink="/auction"><i class="bi bi-hammer" aria-hidden="true"></i> Open auction</a>
+  } @else if (auth.isOwner()) {
+    <a class="btn btn-accent btn-icon" routerLink="/my-team"><i class="bi bi-shield-check" aria-hidden="true"></i> My squad</a>
+  }
+</div>
+
+@if (failed()) {
+  <div class="alert alert-danger">Couldn't load dashboard data. Check that XAMPP is running, then refresh.</div>
+}
+
+<!-- KPIs -->
+<div class="row g-3 mb-4">
+  @for (k of kpis(); track k.label) {
+    <div class="col-6 col-xl-3">
+      <a class="panel kpi text-decoration-none text-body" [routerLink]="k.link" [queryParams]="{ tab: k.tab }">
+        <span class="kpi-icon {{ k.tone }}"><i class="bi {{ k.icon }}" aria-hidden="true"></i></span>
+        <span>
+          @if (loading()) { <span class="skeleton d-block" style="width: 3rem; height: 1.9rem"></span> } @else { <span class="kpi-value d-block">{{ k.value }}</span> }
+          <span class="kpi-label d-block">{{ k.label }}</span>
+        </span>
+      </a>
+    </div>
+  }
+</div>
+
+<div class="row g-4">
+  <!-- Team purses -->
+  <div class="col-xl-8">
+    <section class="panel h-100">
+      <div class="panel-head">
+        <h2>Teams &amp; purses</h2>
+        @if (auth.isOrganiser()) { <a class="btn btn-sm btn-outline-primary" routerLink="/teams">Manage</a> }
+      </div>
+      <div class="table-responsive">
+        <table class="table table-npl">
+          <thead><tr><th scope="col">Team</th><th scope="col">Owner</th><th scope="col" class="text-center">Squad</th><th scope="col">Purse used</th><th scope="col" class="text-end">Points left</th></tr></thead>
+          <tbody>
+            @for (t of teams(); track t.id) {
+              <tr>
+                <td>
+                  <div class="d-flex align-items-center gap-2">
+                    <app-avatar [src]="t.logo ? api.img.logo + t.logo : null" [name]="t.short_name" />
+                    <div><strong>{{ t.team_name }}</strong><div class="small text-muted-npl text-uppercase">{{ t.short_name }}</div></div>
+                  </div>
+                </td>
+                <td>{{ t.woner_name || '—' }}</td>
+                <td class="text-center">{{ t.squad }}</td>
+                <td style="min-width: 140px">
+                  <div class="progress" style="height: 6px" role="progressbar" [attr.aria-valuenow]="t.pct" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="t.team_name + ' purse used'">
+                    <div class="progress-bar" [class.bg-warning]="t.pct >= 75" [class.bg-success]="t.pct < 75" [style.width.%]="t.pct"></div>
+                  </div>
+                  <span class="small text-muted-npl">{{ t.spent | number }} spent</span>
+                </td>
+                <td class="text-end fw-bold">{{ t.amount | number }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="empty">@if (loading()) { Loading… } @else { <i class="bi bi-shield" aria-hidden="true"></i> No teams yet. }</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Auction activity -->
+  <div class="col-xl-4">
+    <section class="panel h-100">
+      <div class="panel-head"><h2>Auction activity</h2></div>
+      <ul class="list-unstyled mb-0 activity">
+        @for (l of log(); track l.id) {
+          <li>
+            <span class="dot" [class.sold]="l.action === 'sold'" [class.undo]="l.action === 'undo'"></span>
+            <div class="flex-grow-1">
+              <strong>{{ l.player_name || 'Player #' + l.player_id }}</strong>
+              <div class="small text-muted-npl">
+                @switch (l.action) {
+                  @case ('sold') { Sold to {{ l.team_name }} for {{ l.amount | number }} }
+                  @case ('unsold') { Went unsold }
+                  @case ('undo') { Sale to {{ l.team_name }} reversed }
+                }
+              </div>
+            </div>
+            <span class="small text-muted-npl text-nowrap">{{ l.created_at | date: 'd MMM, HH:mm' }}</span>
+          </li>
+        } @empty {
+          <li class="empty"><i class="bi bi-hammer" aria-hidden="true"></i>No auction activity yet.</li>
+        }
+      </ul>
+    </section>
+  </div>
+
+  <!-- Organisers -->
+  <div class="col-12">
+    <section class="panel">
+      <div class="panel-head"><h2>Organising committee</h2></div>
+      <div class="panel-body">
+        <div class="row g-3">
+          @for (o of organisers; track o.name) {
+            <div class="col-md-4">
+              <div class="d-flex align-items-center gap-3">
+                <app-avatar [src]="o.photo" [name]="o.name" size="lg" />
+                <div class="min-w-0">
+                  <strong class="d-block text-truncate">{{ o.name }}</strong>
+                  <a class="small" [href]="'tel:+91' + o.phone"><i class="bi bi-telephone" aria-hidden="true"></i> {{ o.phone }}</a>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

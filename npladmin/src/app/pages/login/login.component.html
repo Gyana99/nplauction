@@ -1,0 +1,59 @@
+<main class="login-wrap">
+  <section class="brand-side" aria-hidden="true">
+    <img src="assets/img/npl-logo.png" alt="" width="334" height="320">
+    <h1>NPL 2026</h1>
+    <p>Narendrapur Prativa League · Season 5<br>Organiser &amp; team portal</p>
+  </section>
+
+  <section class="form-side">
+    <form class="login-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <img class="d-lg-none mb-3" src="assets/img/npl-logo-sm.png" alt="NPL" width="64" height="61">
+      <h2>Sign in</h2>
+      <p class="text-muted-npl">Organisers, team owners and officials.</p>
+
+      @if (info()) { <div class="alert alert-info py-2 small" role="status">{{ info() }}</div> }
+      @if (error()) { <div class="alert alert-danger py-2 small" role="alert">{{ error() }}</div> }
+
+      <div class="mb-3">
+        <label class="form-label" for="uid">User ID</label>
+        <div class="input-group has-validation">
+          <span class="input-group-text"><i class="bi bi-person" aria-hidden="true"></i></span>
+          <input id="uid" class="form-control" formControlName="userid" autocomplete="username"
+                 [class.is-invalid]="form.controls.userid.invalid && form.controls.userid.touched">
+          <div class="invalid-feedback">Enter your user ID.</div>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="pw">Password</label>
+        <div class="input-group has-validation">
+          <span class="input-group-text"><i class="bi bi-lock" aria-hidden="true"></i></span>
+          <input id="pw" [type]="show() ? 'text' : 'password'" class="form-control" formControlName="password" autocomplete="current-password"
+                 [class.is-invalid]="form.controls.password.invalid && form.controls.password.touched">
+          <button type="button" class="btn btn-outline-secondary" (click)="show.set(!show())" [attr.aria-label]="show() ? 'Hide password' : 'Show password'">
+            <i class="bi" [class.bi-eye]="!show()" [class.bi-eye-slash]="show()" aria-hidden="true"></i>
+          </button>
+          <div class="invalid-feedback">Enter your password.</div>
+        </div>
+      </div>
+      <div class="mb-4">
+        <label class="form-label" for="code">Security code</label>
+        <div class="d-flex gap-2 align-items-stretch">
+          <span class="captcha" aria-label="Security code">{{ captcha() }}</span>
+          <button type="button" class="btn btn-outline-secondary" (click)="newCaptcha()" aria-label="New security code"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+          <input id="code" class="form-control text-uppercase" formControlName="code" autocomplete="off" maxlength="6"
+                 [class.is-invalid]="form.controls.code.invalid && form.controls.code.touched" placeholder="Type the code">
+        </div>
+      </div>
+      <button type="submit" class="btn btn-accent w-100 py-2" [disabled]="busy()">
+        @if (busy()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Signing in… } @else { Sign in }
+      </button>
+      <div class="d-flex justify-content-between align-items-center mt-4 small">
+        <span class="text-muted-npl">Forgot your password? Ask the organiser.</span>
+        <button type="button" class="btn btn-sm btn-link" (click)="ui.toggleTheme()">
+          <i class="bi" [class.bi-moon-stars]="ui.theme() === 'light'" [class.bi-sun]="ui.theme() === 'dark'" aria-hidden="true"></i>
+          <span class="visually-hidden">Toggle theme</span>
+        </button>
+      </div>
+    </form>
+  </section>
+</main>

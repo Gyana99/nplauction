@@ -1,4 +1,32 @@
-body{
-  height: 100vh;
-  margin:0!important;
-}
+// NPL Admin: shared tokens -> Bootstrap 5 theme -> admin base.
+@import 'tokens';
+
+$primary: $npl-navy-800;
+$secondary: $npl-muted;
+$success: $npl-green-500;
+$warning: $npl-orange-500;
+$info: #2a7de1;
+$danger: #d93a3a;
+$light: $npl-surface;
+$dark: $npl-navy-900;
+$body-color: $npl-ink;
+$body-bg: $npl-surface;
+$link-color: $npl-green-600;
+$font-family-sans-serif: $npl-font-body;
+$headings-font-family: $npl-font-display;
+$headings-font-weight: 700;
+$font-size-base: 0.9375rem;
+$border-radius: $npl-radius;
+$border-radius-sm: $npl-radius-sm;
+$border-radius-lg: $npl-radius-lg;
+$btn-font-weight: 600;
+$input-focus-border-color: $npl-green-500;
+$input-btn-focus-color: rgba($npl-green-500, 0.25);
+$form-label-font-weight: 600;
+$card-border-color: rgba($npl-navy-900, 0.08);
+$table-cell-padding-y: 0.65rem;
+$enable-shadows: false;
+$enable-gradients: false;
+
+@import 'bootstrap/scss/bootstrap';
+@import 'admin-base';

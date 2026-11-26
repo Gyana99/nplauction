@@ -1,6 +1,5 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { EncryptionService } from './encryption.service';
 
 export interface StaffUser {
   id: number;
@@ -17,45 +16,44 @@ export interface LoginResponse {
   data?: StaffUser;
 }
 
-const TOKEN_KEY = 'npl_admin_token';
-const EXP_KEY = 'npl_admin_exp';
+export type StaffRole = '1' | '2' | '0';
+export const ROLE_LABEL: Record<StaffRole, string> = { '1': 'Organiser', '2': 'Team owner', '0': 'Viewer' };
+
+const KEY = 'npl_admin_session';
+const LEGACY_KEYS = ['id', 'username', 'roll', 'npl_admin_token', 'npl_admin_exp'];
+
+interface Session { token: string; exp: number; user: StaffUser; }
 
 /**
- * Staff session for npladmin: the JWT from POST /login plus the user fields.
- * The legacy encrypted id / username / roll keys are still written so the existing pages keep working.
+ * Staff session (JWT from POST /login). The role kept here only drives the UI;
+ * the API enforces every permission from the signed token.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly router = inject(Router);
-  private readonly en = inject(EncryptionService);
+  private readonly session = signal<Session | null>(this.load());
+
+  readonly user = computed(() => this.session()?.user ?? null);
+  readonly role = computed<StaffRole | ''>(() => (this.session() ? (String(this.session()!.user.rollid) as StaffRole) : ''));
+  readonly isOrganiser = computed(() => this.role() === '1');
+  readonly isOwner = computed(() => this.role() === '2');
 
   saveSession(res: LoginResponse): void {
     if (!res.token || !res.data) return;
-    localStorage.setItem(TOKEN_KEY, res.token);
-    localStorage.setItem(EXP_KEY, String(this.expiryOf(res.token)));
-    localStorage.setItem('id', this.en.encrypt(res.data.id));
-    localStorage.setItem('username', this.en.encrypt(res.data.userId));
-    localStorage.setItem('roll', this.en.encrypt(res.data.rollid));
+    const s: Session = { token: res.token, exp: this.expiryOf(res.token), user: res.data };
+    LEGACY_KEYS.forEach((k) => localStorage.removeItem(k));
+    localStorage.setItem(KEY, JSON.stringify(s));
+    this.session.set(s);
   }
 
   token(): string | null {
-    const t = localStorage.getItem(TOKEN_KEY);
-    if (!t) return null;
-    if (Date.now() >= Number(localStorage.getItem(EXP_KEY) || 0)) {
-      this.clear();
-      return null;
-    }
-    return t;
+    const s = this.session();
+    if (!s) return null;
+    if (Date.now() >= s.exp) { this.clear(); return null; }
+    return s.token;
   }
 
-  isLoggedIn(): boolean {
-    return !!this.token();
-  }
-
-  /** Role from the stored session ('1', '2' or '0'), or '' when logged out. */
-  role(): string {
-    return this.isLoggedIn() ? this.en.decrypt(localStorage.getItem('roll')) : '';
-  }
+  isLoggedIn(): boolean { return !!this.token(); }
 
   logout(reason?: 'expired'): void {
     this.clear();
@@ -63,16 +61,22 @@ export class AuthService {
   }
 
   private clear(): void {
-    [TOKEN_KEY, EXP_KEY, 'id', 'username', 'roll'].forEach((k) => localStorage.removeItem(k));
+    this.session.set(null);
+    localStorage.removeItem(KEY);
+    LEGACY_KEYS.forEach((k) => localStorage.removeItem(k));
   }
 
-  /** Reads `exp` (seconds) from the JWT payload; falls back to 8 hours. */
+  private load(): Session | null {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Session | null;
+      return s?.token && Date.now() < s.exp ? s : null;
+    } catch { return null; }
+  }
+
   private expiryOf(token: string): number {
     try {
-      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      return Number(payload.exp) * 1000;
-    } catch {
-      return Date.now() + 8 * 60 * 60 * 1000;
-    }
+      const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return Number(p.exp) * 1000;
+    } catch { return Date.now() + 8 * 60 * 60 * 1000; }
   }
 }

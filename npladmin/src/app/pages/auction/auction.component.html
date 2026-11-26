@@ -1,0 +1,134 @@
+<div class="page-head">
+  <div>
+    <h1>Auction</h1>
+    <p>Pick a player, take bids, then hammer SOLD or UNSOLD. Bid step {{ increment() }} · squad max {{ squadMax() }}.</p>
+  </div>
+  <button type="button" class="btn btn-outline-primary btn-icon" (click)="load()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh</button>
+</div>
+
+<div class="row g-4">
+  <!-- Pool -->
+  <div class="col-xl-3 col-lg-4">
+    <section class="panel pool-panel">
+      <div class="panel-head flex-column align-items-stretch gap-2">
+        <div class="btn-group btn-group-sm w-100" role="group" aria-label="Pool filter">
+          <button type="button" class="btn" [class.btn-primary]="poolFilter() === 'available'" [class.btn-outline-primary]="poolFilter() !== 'available'" (click)="poolFilter.set('available')">Available ({{ poolCounts().available }})</button>
+          <button type="button" class="btn" [class.btn-primary]="poolFilter() === 'unsold'" [class.btn-outline-primary]="poolFilter() !== 'unsold'" (click)="poolFilter.set('unsold')">Unsold ({{ poolCounts().unsold }})</button>
+        </div>
+        <input type="search" class="form-control form-control-sm" placeholder="Search name or ID" aria-label="Search pool" [ngModel]="search()" (ngModelChange)="search.set($event)">
+        <button type="button" class="btn btn-sm btn-outline-secondary btn-icon justify-content-center" (click)="pickRandom()" [disabled]="!pool().length">
+          <i class="bi bi-shuffle" aria-hidden="true"></i> Random player
+        </button>
+      </div>
+      <ul class="list-unstyled pool-list mb-0">
+        @for (p of pool(); track p.id) {
+          <li>
+            <button type="button" class="pool-item" [class.active]="current()?.id === p.id" (click)="pick(p)" [attr.aria-pressed]="current()?.id === p.id">
+              <app-avatar [src]="photo(p)" [name]="p.name" />
+              <span class="flex-grow-1 text-start min-w-0">
+                <strong class="d-block text-truncate">{{ p.name }}</strong>
+                <span class="small text-muted-npl">{{ p.type_of_player }} · base {{ p.base_price }}</span>
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li class="empty small">@if (loading()) { Loading… } @else { <i class="bi bi-check2-all" aria-hidden="true"></i>No players here. }</li>
+        }
+      </ul>
+    </section>
+  </div>
+
+  <!-- Stage -->
+  <div class="col-xl-6 col-lg-8">
+    <section class="stage">
+      @if (current(); as p) {
+        <div class="stage-player">
+          <div class="photo"><app-avatar [src]="photo(p)" [name]="p.name" size="lg" /></div>
+          <div class="min-w-0">
+            <span class="badge text-bg-warning text-uppercase">{{ p.auction_status === 'unsold' ? 'Second round' : 'On the block' }}</span>
+            <h2 class="mt-2 mb-1">{{ p.name }}</h2>
+            <p class="mb-0 meta">{{ p.registration_no }} · {{ p.type_of_player }} · age {{ p.age }}</p>
+            <p class="mb-0 meta">{{ p.batting_style || '—' }} · {{ p.bowling_style || '—' }}
+              @if (p.prev_runs !== null && p.prev_runs !== undefined) { · {{ p.prev_runs }} runs } @if (p.prev_wickets !== null && p.prev_wickets !== undefined) { · {{ p.prev_wickets }} wkts }</p>
+          </div>
+        </div>
+
+        <div class="bid-box">
+          <span class="label">Current bid</span>
+          <div class="d-flex align-items-center justify-content-center gap-2">
+            <button type="button" class="btn btn-outline-light btn-lg" (click)="raise(-1)" [disabled]="bid() <= +p.base_price" aria-label="Lower bid">−</button>
+            <input class="bid-input" type="number" [ngModel]="bid()" (ngModelChange)="setBid($event)" [min]="p.base_price" aria-label="Bid amount">
+            <button type="button" class="btn btn-outline-light btn-lg" (click)="raise(1)" aria-label="Raise bid">+</button>
+          </div>
+          <div class="d-flex justify-content-center gap-2 mt-2">
+            <button type="button" class="btn btn-sm btn-light" (click)="raise(1)">+{{ increment() }}</button>
+            <button type="button" class="btn btn-sm btn-light" (click)="raise(2)">+{{ increment() * 2 }}</button>
+            <button type="button" class="btn btn-sm btn-light" (click)="raise(5)">+{{ increment() * 5 }}</button>
+          </div>
+          <span class="small base">Base price {{ p.base_price | number }}</span>
+        </div>
+
+        <h3 class="h6 text-uppercase mt-4 mb-2 team-title">Winning team</h3>
+        <div class="team-grid" role="radiogroup" aria-label="Winning team">
+          @for (t of teamViews(); track t.id) {
+            <button type="button" class="team-chip" role="radio" [attr.aria-checked]="teamId() === t.id" [class.active]="teamId() === t.id"
+                    [disabled]="!t.canAfford || t.full" (click)="teamId.set(t.id)"
+                    [attr.title]="t.full ? 'Squad full' : !t.canAfford ? 'Not enough points' : ''">
+              <app-avatar [src]="logo(t)" [name]="t.short_name" />
+              <span class="text-start min-w-0">
+                <strong class="d-block text-truncate">{{ t.team_name }}</strong>
+                <span class="small">{{ t.amount | number }} pts · {{ t.squad }}/{{ squadMax() }}</span>
+              </span>
+            </button>
+          }
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+          <button type="button" class="btn btn-accent btn-lg flex-grow-1 btn-icon justify-content-center" (click)="sell()" [disabled]="!canSell() || busy()">
+            <i class="bi bi-hammer" aria-hidden="true"></i> SOLD @if (selectedTeam()) { to {{ selectedTeam()!.short_name.toUpperCase() }} }
+          </button>
+          <button type="button" class="btn btn-outline-light btn-lg" (click)="unsold()" [disabled]="busy()">Unsold</button>
+          <button type="button" class="btn btn-link text-white-50" (click)="current.set(null)">Skip</button>
+        </div>
+        @if (selectedTeam() && bid() < +p.base_price) { <p class="small text-warning mt-2 mb-0">Bid is below the base price.</p> }
+      } @else {
+        <div class="stage-empty">
+          <i class="bi bi-person-bounding-box" aria-hidden="true"></i>
+          <h2>Choose a player</h2>
+          <p>Select someone from the pool, or let the system pick at random.</p>
+          <button type="button" class="btn btn-accent btn-icon" (click)="pickRandom()" [disabled]="!pool().length"><i class="bi bi-shuffle" aria-hidden="true"></i> Random player</button>
+        </div>
+      }
+    </section>
+  </div>
+
+  <!-- Log -->
+  <div class="col-xl-3">
+    <section class="panel">
+      <div class="panel-head"><h2>Auction log</h2></div>
+      <ul class="list-unstyled mb-0 activity">
+        @for (l of log(); track l.id) {
+          <li>
+            <span class="dot" [class.sold]="l.action === 'sold'" [class.undo]="l.action === 'undo'"></span>
+            <div class="flex-grow-1 min-w-0">
+              <strong class="d-block text-truncate">{{ l.player_name }}</strong>
+              <span class="small text-muted-npl">
+                @switch (l.action) {
+                  @case ('sold') { {{ l.team_name }} · {{ l.amount | number }} }
+                  @case ('unsold') { Unsold }
+                  @case ('undo') { Undone ({{ l.team_name }}) }
+                }
+                · {{ l.created_at | date: 'HH:mm' }}
+              </span>
+            </div>
+            @if (canUndo(l)) {
+              <button type="button" class="btn btn-sm btn-outline-danger" (click)="undo(l)" [attr.aria-label]="'Undo sale of ' + l.player_name"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+            }
+          </li>
+        } @empty {
+          <li class="empty small"><i class="bi bi-hammer" aria-hidden="true"></i>No bids yet.</li>
+        }
+      </ul>
+    </section>
+  </div>
+</div>

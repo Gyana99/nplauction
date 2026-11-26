@@ -1,0 +1,172 @@
+<div class="page-head">
+  <div>
+    <h1>Players</h1>
+    <p>Review registrations and track every player through the auction.</p>
+  </div>
+  <button type="button" class="btn btn-outline-primary btn-icon" (click)="load()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh</button>
+</div>
+
+<section class="panel">
+  <div class="px-3 pt-3">
+    <ul class="nav nav-tabs flex-nowrap overflow-auto" role="tablist">
+      @for (t of tabs; track t.key) {
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-link text-nowrap" role="tab" [class.active]="activeTab() === t.key" [attr.aria-selected]="activeTab() === t.key" (click)="setTab(t.key)">
+            {{ t.label }} <span class="badge rounded-pill text-bg-light border ms-1">{{ counts()[t.key] || 0 }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 p-3">
+    <div class="input-group" style="max-width: 360px">
+      <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+      <input type="search" class="form-control" placeholder="Name, Player ID or mobile" aria-label="Search players" [ngModel]="search()" (ngModelChange)="search.set($event)">
+    </div>
+    <select class="form-select" style="max-width: 200px" aria-label="Filter by player type" [ngModel]="type()" (ngModelChange)="type.set($event)">
+      <option value="">All types</option>
+      @for (t of types; track t) { <option [value]="t">{{ t }}</option> }
+    </select>
+  </div>
+
+  @if (failed()) { <div class="alert alert-danger mx-3">Couldn't load players. <button class="btn btn-link p-0" (click)="load()">Try again</button></div> }
+
+  <div class="table-responsive">
+    <table class="table table-npl">
+      <thead>
+        <tr><th scope="col">Player</th><th scope="col">Type</th><th scope="col">Age</th><th scope="col">Mobile</th><th scope="col">Status</th><th scope="col" class="text-end">Price</th><th scope="col" class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        @if (players() === null) {
+          @for (n of [1, 2, 3, 4]; track n) { <tr><td colspan="7"><div class="skeleton" style="height: 2.25rem"></div></td></tr> }
+        } @else {
+          @for (p of rows(); track p.id) {
+            @let s = stateOf(p);
+            <tr>
+              <td>
+                <button type="button" class="btn btn-link p-0 text-start text-body text-decoration-none d-flex align-items-center gap-2" (click)="viewing.set(p)">
+                  <app-avatar [src]="photo(p)" [name]="p.name" />
+                  <span><strong class="d-block">{{ p.name }}</strong><span class="small text-muted-npl">{{ p.registration_no || '—' }}</span></span>
+                </button>
+              </td>
+              <td>{{ p.type_of_player }}</td>
+              <td>{{ p.age }}</td>
+              <td class="text-nowrap">{{ p.mobile_no }}</td>
+              <td>
+                <span class="badge-soft {{ s }}">{{ label[s] }}</span>
+                @if (s === 'sold') { <div class="small text-muted-npl">{{ teamName().get(+p.team) }}</div> }
+              </td>
+              <td class="text-end text-nowrap">{{ s === 'sold' ? (p.occupied_price | number) : (p.base_price | number) }} <span class="small text-muted-npl">{{ s === 'sold' ? 'sold' : 'base' }}</span></td>
+              <td class="text-end text-nowrap">
+                @if (auth.isOrganiser()) {
+                  @if (s === 'pending' || s === 'rejected') {
+                    <button type="button" class="btn btn-sm btn-success" (click)="approve(p)" [disabled]="busyId() === p.id" [attr.aria-label]="'Approve ' + p.name"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
+                  }
+                  @if (s === 'pending' || s === 'pool' || s === 'unsold') {
+                    <button type="button" class="btn btn-sm btn-outline-danger ms-1" (click)="reject(p)" [disabled]="busyId() === p.id" [attr.aria-label]="'Reject ' + p.name"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                  }
+                  <button type="button" class="btn btn-sm btn-outline-primary ms-1" (click)="openEdit(p)" [attr.aria-label]="'Edit ' + p.name"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                }
+                <button type="button" class="btn btn-sm btn-outline-secondary ms-1" (click)="viewing.set(p)" [attr.aria-label]="'View ' + p.name"><i class="bi bi-eye" aria-hidden="true"></i></button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7"><div class="empty"><i class="bi bi-people" aria-hidden="true"></i>No players in this list.</div></td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Player detail -->
+@if (viewing(); as p) {
+  @let s = stateOf(p);
+  <app-modal [title]="p.name" (closed)="viewing.set(null)">
+    <div class="d-flex align-items-center gap-3 mb-3">
+      <app-avatar [src]="photo(p)" [name]="p.name" size="lg" />
+      <div>
+        <span class="badge-soft {{ s }}">{{ label[s] }}</span>
+        <div class="small text-muted-npl mt-1">{{ p.registration_no }} · registered {{ p.created_at ? (p.created_at | date: 'd MMM y') : '—' }}</div>
+      </div>
+    </div>
+    @if (p.reject_reason && s === 'rejected') { <div class="alert alert-danger py-2 small">Rejected: {{ p.reject_reason }}</div> }
+    <div class="row g-3 small">
+      <div class="col-md-6">
+        <h3 class="h6 text-muted-npl">Personal</h3>
+        <dl class="row mb-0">
+          <dt class="col-5 fw-normal text-muted-npl">DOB / age</dt><dd class="col-7">{{ p.dob || '—' }} · {{ p.age }}</dd>
+          <dt class="col-5 fw-normal text-muted-npl">Gender</dt><dd class="col-7">{{ p.gender || '—' }}</dd>
+          <dt class="col-5 fw-normal text-muted-npl">Mobile</dt><dd class="col-7">{{ p.mobile_no }}</dd>
+          <dt class="col-5 fw-normal text-muted-npl">WhatsApp</dt><dd class="col-7">{{ p.whatsapp_no || '—' }}</dd>
+          <dt class="col-5 fw-normal text-muted-npl">Email</dt><dd class="col-7 text-break">{{ p.email || '—' }}</dd>
+          <dt class="col-5 fw-normal text-muted-npl">Address</dt><dd class="col-7">{{ p.address || '—' }}<br>{{ p.district }}{{ p.state ? ', ' + p.state : '' }}</dd>
+          <dt class="col-5 fw-normal text-muted-npl">Emergency</dt><dd class="col-7">{{ p.emergency_contact || '—' }}</dd>
+        </dl>
+      </div>
+      <div class="col-md-6">
+        <h3 class="h6 text-muted-npl">Cricket</h3>
+        <dl class="row mb-0">
+          <dt class="col-5 fw-normal text-muted-npl">Type</dt><dd class="col-7">{{ p.type_of_player }}</dd>
+          <dt class="col-5 fw-normal text-muted-npl">Bat / bowl</dt><dd class="col-7">{{ p.batting_style || '—' }} · {{ p.bowling_style || '—' }}</dd>
+          <dt class="col-5 fw-normal text-muted-npl">Previous team</dt><dd class="col-7">{{ p.previous_team || '—' }}</dd>
+          <dt class="col-5 fw-normal text-muted-npl">Runs / HS / avg</dt><dd class="col-7">{{ p.prev_runs ?? '—' }} / {{ p.highest_score || '—' }} / {{ p.batting_avg ?? '—' }}</dd>
+          <dt class="col-5 fw-normal text-muted-npl">Wkts / best / avg</dt><dd class="col-7">{{ p.prev_wickets ?? '—' }} / {{ p.best_bowling || '—' }} / {{ p.bowling_avg ?? '—' }}</dd>
+          <dt class="col-5 fw-normal text-muted-npl">Category</dt><dd class="col-7">{{ p.category || '—' }}</dd>
+          <dt class="col-5 fw-normal text-muted-npl">Availability</dt><dd class="col-7">{{ p.availability || '—' }}</dd>
+        </dl>
+      </div>
+      @if (p.experience) { <div class="col-12"><h3 class="h6 text-muted-npl">Experience</h3><p class="mb-0">{{ p.experience }}</p></div> }
+    </div>
+    <div footer class="d-flex flex-wrap gap-2 w-100 justify-content-end">
+      @if (auth.isOrganiser()) {
+        <button type="button" class="btn btn-sm btn-outline-secondary me-auto" (click)="resetPassword(p)"><i class="bi bi-key" aria-hidden="true"></i> Reset password</button>
+        @if (s !== 'sold') { <button type="button" class="btn btn-sm btn-outline-danger" (click)="remove(p)"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button> }
+        @if (s === 'pending' || s === 'rejected') { <button type="button" class="btn btn-sm btn-success" (click)="approve(p)">Approve</button> }
+        @if (s === 'pending' || s === 'pool' || s === 'unsold') { <button type="button" class="btn btn-sm btn-danger" (click)="reject(p)">Reject</button> }
+      }
+      <button type="button" class="btn btn-sm btn-primary" (click)="viewing.set(null)">Close</button>
+    </div>
+  </app-modal>
+}
+
+<!-- Edit -->
+@if (editing(); as p) {
+  <app-modal [title]="'Edit ' + p.name" width="560px" (closed)="editing.set(null)">
+    <form id="editForm" [formGroup]="editForm" (ngSubmit)="saveEdit()" novalidate class="row g-3">
+      <div class="col-12 d-flex align-items-center gap-3">
+        <app-avatar [src]="editPhoto() || photo(p)" [name]="p.name" size="lg" />
+        <label class="btn btn-sm btn-outline-primary mb-0">Change photo<input type="file" class="visually-hidden" accept=".jpg,.jpeg,.png" (change)="onEditPhoto($event)"></label>
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="e-name">Name</label>
+        <input id="e-name" class="form-control" formControlName="name" [class.is-invalid]="editForm.controls.name.invalid && editForm.controls.name.touched">
+        <div class="invalid-feedback">At least 3 characters.</div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="e-mobile">Mobile</label>
+        <input id="e-mobile" class="form-control" formControlName="mobile_no" maxlength="10" [class.is-invalid]="editForm.controls.mobile_no.invalid && editForm.controls.mobile_no.touched">
+        <div class="invalid-feedback">10-digit mobile number.</div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="e-age">Age</label>
+        <input id="e-age" type="number" class="form-control" formControlName="age" [class.is-invalid]="editForm.controls.age.invalid && editForm.controls.age.touched">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="e-type">Player type</label>
+        <select id="e-type" class="form-select" formControlName="type_of_player">
+          @for (t of types; track t) { <option [value]="t">{{ t }}</option> }
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="e-base">Base price</label>
+        <input id="e-base" type="number" class="form-control" formControlName="base_price" [class.is-invalid]="editForm.controls.base_price.invalid && editForm.controls.base_price.touched">
+      </div>
+    </form>
+    <div footer>
+      <button type="button" class="btn btn-outline-secondary" (click)="editing.set(null)">Cancel</button>
+      <button type="submit" form="editForm" class="btn btn-primary ms-2" [disabled]="saving()">@if (saving()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> } Save</button>
+    </div>
+  </app-modal>
+}
