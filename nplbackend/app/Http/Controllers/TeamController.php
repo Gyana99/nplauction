@@ -187,21 +187,26 @@ class TeamController extends Controller
             ], 404);
         }
 
-        // 2️⃣ Get team amount
-        $amount = DB::table('team')
-            ->where('id', $teamId)
-            ->value('amount');
+        $team = DB::table('team')->where('id', $teamId)->first(['id', 'team_name', 'short_name', 'logo', 'amount']);
 
-        // 3️⃣ Get total players count
+        // Players actually bought by this team (auction_status = sold). Explicit columns: never send password hashes.
         $totalPlayers = DB::table('player_registration')
             ->where('team', $teamId)
             ->where('status', 1)
-            ->get();
+            ->where('auction_status', 'sold')
+            ->orderByDesc('occupied_price')
+            ->get([
+                'id', 'registration_no', 'name', 'age', 'photo', 'type_of_player', 'batting_style', 'bowling_style',
+                'mobile_no', 'base_price', 'occupied_price', 'player_roll', 'team', 'status', 'auction_status', 'updated_at',
+            ]);
 
-        // 4️⃣ Return optimized response
         return response()->json([
             'status' => true,
-            'amount' => $amount,
+            'amount' => $team->amount ?? 0,
+            'team' => $team,
+            'spent' => (int) $totalPlayers->sum('occupied_price'),
+            'squad_max' => Settings::int('squad_max'),
+            'squad_min' => Settings::int('squad_min'),
             'total_players' => $totalPlayers
         ], 200);
     }

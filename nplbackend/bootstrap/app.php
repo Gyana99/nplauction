@@ -2,6 +2,11 @@
 
 require_once __DIR__.'/../vendor/autoload.php';
 
+// Read .env into $_ENV/$_SERVER only, never putenv(). XAMPP's Apache on Windows runs PHP
+// thread-safe, and putenv/getenv is process-wide and not thread-safe: under parallel requests
+// some threads saw no DB_* values and fell back to the default 'forge' user (HTTP 500).
+Illuminate\Support\Env::disablePutenv();
+
 (new Laravel\Lumen\Bootstrap\LoadEnvironmentVariables(
     dirname(__DIR__)
 ))->bootstrap();
