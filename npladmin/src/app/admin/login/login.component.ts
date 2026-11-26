@@ -1,7 +1,9 @@
 import { Component, OnInit } from '@angular/core'; // <--- Added OnInit here
-import { Router } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute, Router } from '@angular/router';
 import { CommonService } from 'src/app/services/common.service';
 import { EncryptionService } from 'src/app/services/encryption.service';
+import { AuthService, LoginResponse } from 'src/app/services/auth.service';
 import Swal from 'sweetalert2';
 
 @Component({
@@ -24,12 +26,21 @@ export class LoginComponent implements OnInit {
   constructor(
     private router: Router,
     private CS: CommonService,
-    private en: EncryptionService
+    private en: EncryptionService,
+    private auth: AuthService,
+    private route: ActivatedRoute
   ) {}
 
   // This runs automatically when the component loads
   ngOnInit(): void {
     this.generateCaptcha();
+    if (this.route.snapshot.queryParamMap.get('reason') === 'expired') {
+      Swal.fire({ icon: 'info', title: 'Session ended', text: 'Your session expired. Please log in again.' });
+    }
+  }
+
+  private loginFailed(message?: string, title = 'Login Failed'): void {
+    Swal.fire({ icon: 'error', title, text: message || 'Invalid username or password' });
   }
 
   // Generate a random 6-character string
@@ -73,37 +84,31 @@ export class LoginComponent implements OnInit {
         userid: this.loginData.username,
         password: this.loginData.password,
       };
-      this.CS.registerPlayer(param).subscribe((res: any) => {
-        console.log(res);
-        if (res.status) {
-          let id = res.data.id;
-          let username = res.data.userId;
-          let roll = res.data.rollid;
-          console.log(id);
-          console.log(username);
-          console.log(roll);
-
-          localStorage.setItem('id', this.en.encrypt(id));
-          localStorage.setItem('username', this.en.encrypt(username));
-          localStorage.setItem('roll', this.en.encrypt(roll));
-          //window.location.href = 'dashboard';
-
-          Swal.fire({
-            icon: 'success',
-            title: 'Login Successful',
-            text: 'Redirecting to dashboard...',
-            timer: 1500,
-            showConfirmButton: false,
-          }).then(() => {
-            window.location.href = 'dashboard';
-          });
-        } else {
-          Swal.fire({
-            icon: 'error',
-            title: 'Login Failed',
-            text: res.message || 'Invalid username or password',
-          });
-        }
+      this.CS.registerPlayer(param).subscribe({
+        next: (res: LoginResponse) => {
+          if (res.status && res.token) {
+            this.auth.saveSession(res); // JWT + legacy encrypted id/username/roll
+            Swal.fire({
+              icon: 'success',
+              title: 'Login Successful',
+              text: 'Redirecting to dashboard...',
+              timer: 1500,
+              showConfirmButton: false,
+            }).then(() => {
+              window.location.href = 'dashboard';
+            });
+          } else {
+            this.loginFailed(res.message);
+          }
+        },
+        error: (err: HttpErrorResponse) => {
+          this.generateCaptcha();
+          this.loginData.captchaInput = '';
+          this.loginFailed(
+            err.status === 0 ? 'Cannot reach the server. Is XAMPP running?' : err.error?.message,
+            err.status === 429 ? 'Too Many Attempts' : undefined,
+          );
+        },
       });
     }
   }

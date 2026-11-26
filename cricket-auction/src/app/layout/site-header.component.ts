@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { SITE } from '../core/config/site-content';
 import { ThemeService } from '../core/services/theme.service';
+import { PlayerAuthService } from '../core/services/player-auth.service';
 
 interface NavItem { label: string; path: string; exact?: boolean; }
 
@@ -17,6 +18,7 @@ interface NavItem { label: string; path: string; exact?: boolean; }
 export class SiteHeaderComponent {
   protected readonly site = SITE;
   protected readonly theme = inject(ThemeService);
+  protected readonly playerAuth = inject(PlayerAuthService);
   protected readonly menuOpen = signal(false);
   protected readonly scrolled = signal(false);
 

@@ -1,0 +1,12 @@
+.status-steps {
+  position: relative;
+  &::before { content: ''; position: absolute; left: 1rem; top: 0.75rem; bottom: 0.75rem; width: 2px; background: var(--bs-border-color); }
+  li { position: relative; display: flex; gap: 0.9rem; align-items: flex-start; padding: 0.5rem 0; }
+  .dot {
+    position: relative; z-index: 1; flex: none; width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center;
+    background: var(--bs-body-bg); border: 2px solid var(--bs-border-color); color: var(--npl-muted); font-size: 0.85rem;
+  }
+  li.done .dot { background: var(--npl-green); border-color: var(--npl-green); color: #fff; }
+  li.bad .dot { background: var(--bs-danger); border-color: var(--bs-danger); color: #fff; }
+  li.bad strong { color: var(--bs-danger); }
+}

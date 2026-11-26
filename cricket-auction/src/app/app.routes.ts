@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { playerGuard } from './core/auth/player-auth';
 
 const title = (page: string) => `${page} | NPL 2026`;
 
@@ -13,6 +14,7 @@ export const routes: Routes = [
   { path: 'fixtures', title: title('Fixtures'), loadComponent: () => import('./pages/fixtures/fixtures.component').then((m) => m.FixturesComponent) },
   { path: 'results', title: title('Results'), loadComponent: () => import('./pages/results/results.component').then((m) => m.ResultsComponent) },
   { path: 'contact', title: title('Contact'), loadComponent: () => import('./pages/contact/contact.component').then((m) => m.ContactComponent) },
+  { path: 'my-registration', title: title('My Registration'), canActivate: [playerGuard], loadComponent: () => import('./pages/my-registration/my-registration.component').then((m) => m.MyRegistrationComponent) },
   { path: 'login', title: title('Login'), loadComponent: () => import('./pages/login/login.component').then((m) => m.LoginComponent) },
   { path: '**', title: title('Page not found'), loadComponent: () => import('./pages/not-found/not-found.component').then((m) => m.NotFoundComponent) },
 ];

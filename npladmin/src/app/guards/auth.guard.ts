@@ -1,29 +1,28 @@
-import { Injectable } from '@angular/core';
-import { CanActivate, Router } from '@angular/router';
-import { EncryptionService } from '../services/encryption.service';
-EncryptionService
-@Injectable({
-  providedIn: 'root'
-})
-export class AuthGuard implements CanActivate {
+import { inject } from '@angular/core';
+import { ActivatedRouteSnapshot, CanActivateFn, Router } from '@angular/router';
+import { AuthService } from '../services/auth.service';
 
-  constructor(private router: Router ,private en:EncryptionService) {}
+/**
+ * Logged-in check (valid, unexpired JWT) plus optional role check:
+ *   { path: 'teams', component: TeamComponent, canActivate: [AuthGuard], data: { roles: ['1'] } }
+ * The API enforces the same roles, so this guard is for navigation only.
+ */
+export const AuthGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
 
-  canActivate(): boolean {
-    const id = this.en.decrypt(localStorage.getItem('id'));
-   const  username = this.en.decrypt(localStorage.getItem('username'));
-   const roll = this.en.decrypt(localStorage.getItem('roll'));
-    // const id = localStorage.getItem('id');
-    // const username = localStorage.getItem('username');
-    // const roll = localStorage.getItem('roll');
-
-    // Check if all required login values exist
-    if (id && username && roll) {
-      return true;  // user is allowed
-    }
-
-    // Not logged in → redirect to login page
-    this.router.navigate(['/login']);
-    return false;
+  if (!auth.isLoggedIn()) {
+    return router.createUrlTree(['/login']);
   }
-}
+  const roles = route.data?.['roles'] as string[] | undefined;
+  if (roles?.length && !roles.includes(auth.role())) {
+    return router.createUrlTree(['/dashboard']);
+  }
+  return true;
+};
+
+/** Sends an already logged-in user from the login page to the dashboard. */
+export const LoginPageGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.isLoggedIn() ? inject(Router).createUrlTree(['/dashboard']) : true;
+};

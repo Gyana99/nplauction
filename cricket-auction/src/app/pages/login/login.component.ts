@@ -1,14 +1,14 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { PlayerAuthService } from '../../core/services/player-auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 
-/**
- * Player login (Player ID or mobile + password) to check registration status.
- * The JWT endpoint POST /player/login arrives in Phase 4; until then submitting explains that.
- */
+/** Player login (Player ID or mobile + password) → My Registration. Officials use the admin portal. */
 @Component({
   selector: 'app-login',
   standalone: true,
@@ -21,6 +21,12 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
           <div class="col-md-7 col-lg-5">
             <form class="form-section" [formGroup]="form" (ngSubmit)="submit()" novalidate>
               <div class="form-section-title"><span class="icon-tile"><i class="bi bi-person-badge" aria-hidden="true"></i></span><h2>Player login</h2></div>
+              @if (expired) {
+                <div class="alert alert-info small py-2" role="status">Your session ended. Please log in again.</div>
+              }
+              @if (error()) {
+                <div class="alert alert-danger small py-2" role="alert">{{ error() }}</div>
+              }
               <div class="mb-3">
                 <label class="form-label" for="login-id">Player ID or mobile number</label>
                 <input id="login-id" class="form-control" formControlName="login" autocomplete="username" placeholder="e.g. NPL26-0001 or 98XXXXXXXX"
@@ -38,14 +44,16 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
                   <div class="invalid-feedback">Enter your password.</div>
                 </div>
               </div>
-              <button type="submit" class="btn btn-primary w-100">Log in</button>
+              <button type="submit" class="btn btn-primary w-100" [disabled]="busy()">
+                @if (busy()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Logging in… } @else { Log in }
+              </button>
               <p class="small text-muted-npl mt-3 mb-0">Forgot your password? Contact the organising committee to reset it.</p>
               <hr>
               <p class="small mb-0">Not registered yet? <a routerLink="/register">Register as a player</a></p>
             </form>
           </div>
           <div class="col-md-5 col-lg-4">
-            <div class="npl-card p-4 h-100 official">
+            <div class="npl-card p-4 h-100">
               <div class="icon-tile navy mb-3"><i class="bi bi-shield-lock" aria-hidden="true"></i></div>
               <h2 class="h4">Officials & team owners</h2>
               <p class="text-muted-npl">Organisers and franchise owners manage players, teams and the auction in the admin portal.</p>
@@ -57,18 +65,40 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
     </section>
   `,
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
+  private readonly auth = inject(PlayerAuthService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   protected readonly adminUrl = environment.adminUrl;
   protected readonly show = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected expired = false;
   protected readonly form = inject(NonNullableFormBuilder).group({
-    login: ['', [Validators.required, Validators.pattern(/^([6-9]\d{9}|NPL\d{2}-\d{4,})$/i)]],
+    login: ['', [Validators.required, Validators.pattern(/^\s*([6-9]\d{9}|NPL\d{2}-\d{4,})\s*$/i)]],
     password: ['', Validators.required],
   });
 
+  ngOnInit(): void {
+    this.expired = this.route.snapshot.queryParamMap.has('expired');
+    if (this.auth.token()) this.router.navigate(['/my-registration']);
+  }
+
   protected submit(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
-    // TODO(Phase 4): call POST /player/login, store the JWT and route to the player's status page.
-    this.toast.info('Player login is almost ready', 'Status checks open with the next update. Your registration is safe.');
+    const { login, password } = this.form.getRawValue();
+    this.error.set('');
+    this.busy.set(true);
+    this.auth.login(login, password).pipe(finalize(() => this.busy.set(false))).subscribe({
+      next: (s) => {
+        this.toast.success(`Welcome, ${s.name}`);
+        this.router.navigate(['/my-registration']);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.form.controls.password.reset();
+        this.error.set(e.status === 0 ? 'Cannot reach the server. Please try again later.' : e.error?.message ?? 'Login failed.');
+      },
+    });
   }
 }

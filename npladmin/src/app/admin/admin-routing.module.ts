@@ -3,7 +3,7 @@ import { RouterModule, Routes } from '@angular/router';
 import { LoginComponent } from './login/login.component';
 import { DashboardComponent } from './dashboard/dashboard.component';
 import { AdmindasbordComponent } from './admindasbord/admindasbord.component';
-import { AuthGuard } from '../guards/auth.guard';
+import { AuthGuard, LoginPageGuard } from '../guards/auth.guard';
 import { AllPlayerComponent } from './all-player/all-player.component';
 import { AcceptedplayerComponent } from './acceptedplayer/acceptedplayer.component';
 import { TeamComponent } from './team/team.component';
@@ -18,29 +18,31 @@ import { UnsoldplayerComponent } from './unsoldplayer/unsoldplayer.component';
 
 const routes: Routes = [
   // This matches /admin/login
-  { path: '', component: LoginComponent },
-  { path: 'login', component: LoginComponent },
-
-  // Optional: Redirect /admin directly to /admin/login
-  { path: '', redirectTo: '/login', pathMatch: 'full' },
+  { path: '', pathMatch: 'full', component: LoginComponent, canActivate: [LoginPageGuard] },
+  { path: 'login', component: LoginComponent, canActivate: [LoginPageGuard] },
   {
     path: '',
-    component: DashboardComponent, canActivate:[AuthGuard],
+    component: DashboardComponent,
+    canActivate: [AuthGuard],
+    canActivateChild: [AuthGuard],
     children: [
+      // Any staff member
       { path: 'dashboard', component: AdmindasbordComponent },
       { path: 'players', component: AllPlayerComponent },
       { path: 'acce-players', component: AcceptedplayerComponent },
-      { path: 'teams', component: TeamComponent },
-      { path: 'give-points', component: PointComponent },
-      { path: 'select-player', component: CurentauctionComponent },
-      { path: 'mypoint', component: MypointComponent },
-      { path: 'myteam', component: MyteamComponent },
-      { path: 'make11', component: MakeplayingelevenComponent },
       { path: 'sold-player', component: SoldplayerComponent },
       { path: 'unsold-player', component: UnsoldplayerComponent },
-
-    ]
-  }
+      // Organiser (rollid 1)
+      { path: 'teams', component: TeamComponent, data: { roles: ['1'] } },
+      { path: 'give-points', component: PointComponent, data: { roles: ['1'] } },
+      { path: 'select-player', component: CurentauctionComponent, data: { roles: ['1'] } },
+      // Team owner (rollid 2)
+      { path: 'mypoint', component: MypointComponent, data: { roles: ['2'] } },
+      { path: 'myteam', component: MyteamComponent, data: { roles: ['2'] } },
+      { path: 'make11', component: MakeplayingelevenComponent, data: { roles: ['2'] } },
+    ],
+  },
+  { path: '**', redirectTo: 'dashboard' },
 ];
 
 @NgModule({

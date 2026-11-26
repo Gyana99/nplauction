@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Output } from '@angular/core';
 import { Router } from '@angular/router';
 import { EncryptionService } from 'src/app/services/encryption.service';
+import { AuthService } from 'src/app/services/auth.service';
 
 @Component({
   selector: 'app-header',
@@ -13,7 +14,7 @@ export class HeaderComponent {
   id:any;
   user:any;
   roll:any;
-  constructor(private r:Router,private en:EncryptionService) {
+  constructor(private r:Router,private en:EncryptionService,private auth:AuthService) {
     this.id = this.en.decrypt(localStorage.getItem('id'));
     this.user = this.en.decrypt(localStorage.getItem('username'));
     this.roll = this.en.decrypt(localStorage.getItem('roll'));
@@ -25,9 +26,6 @@ export class HeaderComponent {
     this.toggleSidebar.emit();
   }
   logout(){
-    localStorage.removeItem('id');
-    localStorage.removeItem('roll');
-    localStorage.removeItem('username');
-    this.r.navigate(['/login']);
+    this.auth.logout(); // clears the JWT and the legacy keys, then goes to /login
   }
 }

@@ -28,9 +28,15 @@
                   [attr.aria-label]="theme.theme() === 'light' ? 'Switch to dark theme' : 'Switch to light theme'">
             <i class="bi" [class.bi-moon-stars]="theme.theme() === 'light'" [class.bi-sun]="theme.theme() === 'dark'" aria-hidden="true"></i>
           </button>
-          <a class="btn btn-outline-light btn-sm btn-icon" routerLink="/login" routerLinkActive="active">
-            <i class="bi bi-person-circle" aria-hidden="true"></i> Login
-          </a>
+          @if (playerAuth.loggedIn()) {
+            <a class="btn btn-outline-light btn-sm btn-icon" routerLink="/my-registration" routerLinkActive="active">
+              <i class="bi bi-person-check" aria-hidden="true"></i> My Registration
+            </a>
+          } @else {
+            <a class="btn btn-outline-light btn-sm btn-icon" routerLink="/login" routerLinkActive="active">
+              <i class="bi bi-person-circle" aria-hidden="true"></i> Login
+            </a>
+          }
           <a class="btn btn-accent btn-sm btn-icon" routerLink="/register">
             <i class="bi bi-pencil-square" aria-hidden="true"></i> <span class="btn-label-long">Player </span>Registration
           </a>
