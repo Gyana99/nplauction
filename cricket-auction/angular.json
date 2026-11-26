@@ -71,10 +71,10 @@
           "builder": "@angular-devkit/build-angular:dev-server",
           "configurations": {
             "production": {
-              "browserTarget": "cricket-auction:build:production"
+              "buildTarget": "cricket-auction:build:production"
             },
             "development": {
-              "browserTarget": "cricket-auction:build:development"
+              "buildTarget": "cricket-auction:build:development"
             }
           },
           "defaultConfiguration": "development"
@@ -82,7 +82,7 @@
         "extract-i18n": {
           "builder": "@angular-devkit/build-angular:extract-i18n",
           "options": {
-            "browserTarget": "cricket-auction:build"
+            "buildTarget": "cricket-auction:build"
           }
         },
         "test": {
