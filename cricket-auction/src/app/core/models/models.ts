@@ -26,6 +26,29 @@ export interface PlayerRow {
   bowling_avg?: number | null;
   district?: string | null;
   state?: string | null;
+  auction_status?: 'sold' | 'unsold' | null;
+}
+
+/** GET /public/fixtures row. */
+export interface Fixture {
+  id: number;
+  match_no: number;
+  stage: string;
+  team_a_id: number;
+  team_b_id: number;
+  team_a_name: string | null;
+  team_a_short: string | null;
+  team_a_logo: string | null;
+  team_b_name: string | null;
+  team_b_short: string | null;
+  team_b_logo: string | null;
+  venue: string | null;
+  match_date: string;
+  status: 'scheduled' | 'live' | 'completed' | 'abandoned';
+  result_text: string | null;
+  winner_team_id: number | null;
+  winner_name: string | null;
+  runcount_match_id: string | null;
 }
 
 /** What the public site is allowed to show about a player — never contact details. */
@@ -61,6 +84,9 @@ export interface Team {
   woner_name: string | null; // column name as in the existing DB
   woner_image: string | null;
   status: number;
+  /** From GET /public/teams. */
+  players?: number;
+  spent?: number;
 }
 
 export interface ApiList<T> {

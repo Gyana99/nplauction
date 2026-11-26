@@ -2,14 +2,11 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map, shareReplay } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ApiList, PlayerRow, PublicPlayer, Team } from '../models/models';
+import { ApiList, Fixture, PlayerRow, PublicPlayer, Team } from '../models/models';
 
 /**
- * Read-only league data for the public site.
- *
- * Today it reads the existing POST /allplyer and /viewTeam endpoints and keeps only approved
- * players and public fields. Phase 3 adds GET /public/players (server-side filters and paging,
- * no contact data); only this service changes when that lands.
+ * Read-only league data for the public site, from the GET /public/* endpoints.
+ * Those return approved players only and never include contact details.
  */
 @Injectable({ providedIn: 'root' })
 export class LeagueService {
@@ -22,11 +19,16 @@ export class LeagueService {
 
   private players$?: Observable<PublicPlayer[]>;
   private teams$?: Observable<Team[]>;
+  private fixtures$?: Observable<Fixture[]>;
 
-  /** Approved players only, newest first. Cached for the session. */
+  /**
+   * Approved players, newest first. Cached for the session.
+   * The list is small enough to filter in the browser; /public/players also supports
+   * search/type/age/page parameters if the pool grows.
+   */
   approvedPlayers(): Observable<PublicPlayer[]> {
-    this.players$ ??= this.http.post<ApiList<PlayerRow>>(`${this.api}allplyer`, null).pipe(
-      map((res) => (res.status ? res.data : []).filter((p) => Number(p.status) === 1).map((p) => this.toPublic(p))),
+    this.players$ ??= this.http.get<ApiList<PlayerRow>>(`${this.api}public/players`, { params: { per_page: 500 } }).pipe(
+      map((res) => (res.status ? res.data : []).map((p) => this.toPublic(p))),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
     return this.players$;
@@ -37,11 +39,23 @@ export class LeagueService {
   }
 
   teams(): Observable<Team[]> {
-    this.teams$ ??= this.http.post<ApiList<Team>>(`${this.api}viewTeam`, null).pipe(
-      map((res) => (res.status ? res.data : []).filter((t) => Number(t.status) === 1)),
+    this.teams$ ??= this.http.get<ApiList<Team>>(`${this.api}public/teams`).pipe(
+      map((res) => (res.status ? res.data : [])),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
     return this.teams$;
+  }
+
+  fixtures(): Observable<Fixture[]> {
+    this.fixtures$ ??= this.http.get<ApiList<Fixture>>(`${this.api}public/fixtures`).pipe(
+      map((res) => (res.status ? res.data : [])),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    return this.fixtures$;
+  }
+
+  logoUrl(file: string | null): string | null {
+    return file ? this.teamLogoBase + file : null;
   }
 
   teamLogo(team: Team): string | null {
@@ -69,8 +83,8 @@ export class LeagueService {
       bowlingAvg: num(p.bowling_avg),
       location: [p.district, p.state].filter(Boolean).join(', ') || null,
       basePrice: Number(p.base_price) || 0,
-      soldPrice: Number(p.occupied_price) || 0,
-      teamId: Number(p.team) || 0,
+      soldPrice: p.auction_status === 'sold' ? Number(p.occupied_price) || 0 : 0,
+      teamId: p.auction_status === 'sold' ? Number(p.team) || 0 : 0,
     };
   }
 }
