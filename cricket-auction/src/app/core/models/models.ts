@@ -1,0 +1,70 @@
+/** Row shape returned today by POST /allplyer (player_registration table). */
+export interface PlayerRow {
+  id: number;
+  name: string | null;
+  mobile_no: string | null;
+  age: number;
+  photo: string | null;
+  base_price: number;
+  occupied_price: number;
+  status: number; // 0 pending, 1 approved, 2 rejected (Phase 3)
+  team: number;
+  type_of_player: string;
+  player_roll: string | null;
+  created_at: string | null;
+  // Columns added in Phase 3 (may be missing on older rows / older API).
+  registration_no?: string | null;
+  batting_style?: string | null;
+  bowling_style?: string | null;
+  previous_team?: string | null;
+  prev_runs?: number | null;
+  prev_wickets?: number | null;
+  prev_matches?: number | null;
+  highest_score?: string | null;
+  batting_avg?: number | null;
+  best_bowling?: string | null;
+  bowling_avg?: number | null;
+  district?: string | null;
+  state?: string | null;
+}
+
+/** What the public site is allowed to show about a player — never contact details. */
+export interface PublicPlayer {
+  id: number;
+  registrationNo: string | null;
+  name: string;
+  age: number;
+  photoUrl: string | null;
+  type: string;
+  battingStyle: string | null;
+  bowlingStyle: string | null;
+  previousTeam: string | null;
+  matches: number | null;
+  runs: number | null;
+  wickets: number | null;
+  highestScore: string | null;
+  battingAvg: number | null;
+  bestBowling: string | null;
+  bowlingAvg: number | null;
+  location: string | null;
+  basePrice: number;
+  soldPrice: number;
+  teamId: number;
+}
+
+export interface Team {
+  id: number;
+  team_name: string;
+  short_name: string;
+  amount: number;
+  logo: string | null;
+  woner_name: string | null; // column name as in the existing DB
+  woner_image: string | null;
+  status: number;
+}
+
+export interface ApiList<T> {
+  status: boolean;
+  message?: string;
+  data: T[];
+}

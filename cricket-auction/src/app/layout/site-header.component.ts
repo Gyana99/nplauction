@@ -1,0 +1,48 @@
+import { Component, HostListener, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { SITE } from '../core/config/site-content';
+import { ThemeService } from '../core/services/theme.service';
+
+interface NavItem { label: string; path: string; exact?: boolean; }
+
+@Component({
+  selector: 'app-site-header',
+  standalone: true,
+  imports: [RouterLink, RouterLinkActive],
+  templateUrl: './site-header.component.html',
+  styleUrl: './site-header.component.scss',
+})
+export class SiteHeaderComponent {
+  protected readonly site = SITE;
+  protected readonly theme = inject(ThemeService);
+  protected readonly menuOpen = signal(false);
+  protected readonly scrolled = signal(false);
+
+  protected readonly nav: NavItem[] = [
+    { label: 'Home', path: '/', exact: true },
+    { label: 'About League', path: '/about' },
+    { label: 'Registered Players', path: '/players' },
+    { label: 'Teams', path: '/teams' },
+    { label: 'Auction', path: '/auction' },
+    { label: 'Fixtures', path: '/fixtures' },
+    { label: 'Results', path: '/results' },
+    { label: 'Contact', path: '/contact' },
+  ];
+
+  constructor() {
+    inject(Router).events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed())
+      .subscribe(() => this.menuOpen.set(false));
+  }
+
+  @HostListener('window:scroll')
+  onScroll(): void {
+    this.scrolled.set(window.scrollY > 8);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    this.menuOpen.set(false);
+  }
+}

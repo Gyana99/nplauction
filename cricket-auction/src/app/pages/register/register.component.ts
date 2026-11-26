@@ -1,0 +1,330 @@
+import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
+import { FormControl, NonNullableFormBuilder, ReactiveFormsModule, Validators, AbstractControl } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
+import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize, startWith, map } from 'rxjs';
+import { SITE } from '../../core/config/site-content';
+import {
+  AVAILABILITY, BATTING_STYLES, BOWLING_STYLES, GENDERS, INDIAN_STATES, PLAYER_CATEGORIES, PLAYER_TYPES, PLAYING_POSITIONS,
+} from '../../core/config/options';
+import { RegistrationPayload, RegistrationService } from '../../core/services/registration.service';
+import { ToastService } from '../../core/services/toast.service';
+import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import {
+  BEST_BOWLING_PATTERN, MOBILE_PATTERN, PASSWORD_PATTERN, ageFromDob, dobValidator, passwordsMatch, photoValidator,
+} from './register.validators';
+
+type StepKey = 'personal' | 'photo' | 'cricket' | 'additional' | 'account';
+
+@Component({
+  selector: 'app-register',
+  standalone: true,
+  imports: [ReactiveFormsModule, RouterLink, PageHeaderComponent],
+  templateUrl: './register.component.html',
+  styleUrl: './register.component.scss',
+})
+export class RegisterComponent {
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly registration = inject(RegistrationService);
+  private readonly toast = inject(ToastService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly site = SITE;
+  protected readonly reg = SITE.registration;
+  protected readonly opts = {
+    types: PLAYER_TYPES, batting: BATTING_STYLES, bowling: BOWLING_STYLES, genders: GENDERS, states: INDIAN_STATES,
+    categories: PLAYER_CATEGORIES, availability: AVAILABILITY, positions: PLAYING_POSITIONS,
+  };
+  protected readonly maxDob = new Date().toISOString().slice(0, 10);
+
+  protected readonly steps: { key: StepKey; label: string; icon: string }[] = [
+    { key: 'personal', label: 'Personal', icon: 'bi-person' },
+    { key: 'photo', label: 'Photo', icon: 'bi-camera' },
+    { key: 'cricket', label: 'Cricket', icon: 'bi-trophy' },
+    { key: 'additional', label: 'Additional', icon: 'bi-card-checklist' },
+    { key: 'account', label: 'Account & submit', icon: 'bi-shield-lock' },
+  ];
+
+  protected readonly form = this.fb.group({
+    personal: this.fb.group({
+      fullName: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(100), Validators.pattern(/^[A-Za-z][A-Za-z .'-]*$/)]],
+      dob: ['', [Validators.required, dobValidator(this.reg.minAge, this.reg.maxAge)]],
+      gender: ['', Validators.required],
+      mobile: ['', [Validators.required, Validators.pattern(MOBILE_PATTERN)]],
+      sameAsMobile: [true],
+      whatsapp: ['', [Validators.required, Validators.pattern(MOBILE_PATTERN)]],
+      email: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
+      address: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(300)]],
+      district: ['', [Validators.required, Validators.maxLength(80)]],
+      state: ['', Validators.required],
+    }),
+    photo: new FormControl<File | null>(null, [Validators.required, photoValidator(this.reg.photoTypes, this.reg.maxPhotoMb)]),
+    cricket: this.fb.group({
+      playerType: ['', Validators.required],
+      battingStyle: ['', Validators.required],
+      bowlingStyle: ['', Validators.required],
+      previousTeam: ['', Validators.maxLength(100)],
+      previousTournament: ['', Validators.maxLength(150)],
+      prevMatches: this.fb.control<number | null>(null, [Validators.min(0), Validators.max(2000)]),
+      prevRuns: this.fb.control<number | null>(null, [Validators.min(0), Validators.max(100000)]),
+      highestScore: ['', [Validators.pattern(/^\d{1,3}\*?$/)]],
+      battingAvg: this.fb.control<number | null>(null, [Validators.min(0), Validators.max(500)]),
+      prevWickets: this.fb.control<number | null>(null, [Validators.min(0), Validators.max(5000)]),
+      bestBowling: ['', Validators.pattern(BEST_BOWLING_PATTERN)],
+      bowlingAvg: this.fb.control<number | null>(null, [Validators.min(0), Validators.max(500)]),
+      experience: ['', Validators.maxLength(1000)],
+    }),
+    additional: this.fb.group({
+      category: [''],
+      availability: ['', Validators.required],
+      preferredPosition: [''],
+      emergencyContact: ['', [Validators.required, Validators.pattern(MOBILE_PATTERN)]],
+    }),
+    account: this.fb.group(
+      {
+        password: ['', [Validators.required, Validators.pattern(PASSWORD_PATTERN), Validators.maxLength(64)]],
+        confirmPassword: ['', Validators.required],
+        terms: [false, Validators.requiredTrue],
+        confirmInfo: [false, Validators.requiredTrue],
+      },
+      { validators: passwordsMatch },
+    ),
+  });
+
+  protected readonly step = signal(0);
+  protected readonly maxReached = signal(0);
+  protected readonly submitting = signal(false);
+  protected readonly showPassword = signal(false);
+  protected readonly preview = signal<string | null>(null);
+  protected readonly dragOver = signal(false);
+  protected readonly result = signal<{ registrationNo: string | null; name: string } | null>(null);
+
+  protected readonly age = toSignal(
+    this.form.controls.personal.controls.dob.valueChanges.pipe(startWith(''), map((v) => ageFromDob(v))),
+    { initialValue: null },
+  );
+  protected readonly progress = computed(() => Math.round(((this.step() + 1) / this.steps.length) * 100));
+
+  constructor() {
+    const p = this.form.controls.personal.controls;
+    // Keep WhatsApp in sync with mobile while "same as mobile" is ticked.
+    p.sameAsMobile.valueChanges.pipe(startWith(p.sameAsMobile.value), takeUntilDestroyed()).subscribe((same) => {
+      if (same) { p.whatsapp.setValue(p.mobile.value); p.whatsapp.disable({ emitEvent: false }); }
+      else { p.whatsapp.enable({ emitEvent: false }); }
+    });
+    p.mobile.valueChanges.pipe(takeUntilDestroyed()).subscribe((m) => {
+      if (p.sameAsMobile.value) p.whatsapp.setValue(m);
+    });
+    this.destroyRef.onDestroy(() => this.revokePreview());
+  }
+
+  // ---------- Step navigation ----------
+  protected group(key: StepKey): AbstractControl {
+    return this.form.controls[key];
+  }
+
+  protected next(): void {
+    const current = this.group(this.steps[this.step()].key);
+    if (current.invalid) {
+      current.markAllAsTouched();
+      this.focusFirstInvalid();
+      return;
+    }
+    this.goTo(this.step() + 1);
+  }
+
+  protected back(): void {
+    this.goTo(this.step() - 1);
+  }
+
+  protected goTo(i: number): void {
+    if (i < 0 || i >= this.steps.length || i > this.maxReached() + 1) return;
+    // Only allow jumping forward past steps that are valid.
+    for (let s = 0; s < i; s++) {
+      if (this.group(this.steps[s].key).invalid) { i = s; break; }
+    }
+    this.step.set(i);
+    this.maxReached.update((m) => Math.max(m, i));
+    queueMicrotask(() => this.host.nativeElement.querySelector('#reg-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
+  protected stepDone(i: number): boolean {
+    return i < this.maxReached() + 1 && i !== this.step() && this.group(this.steps[i].key).valid;
+  }
+
+  // ---------- Field helpers ----------
+  protected invalid(path: string): boolean {
+    const c = this.form.get(path);
+    return !!c && c.invalid && (c.touched || c.dirty);
+  }
+
+  protected error(path: string, label: string): string {
+    const e = this.form.get(path)?.errors;
+    if (!e) return '';
+    if (e['required']) return `${label} is required.`;
+    if (e['email']) return 'Enter a valid email address, e.g. name@example.com.';
+    if (e['minlength']) return `${label} must be at least ${e['minlength'].requiredLength} characters.`;
+    if (e['maxlength']) return `${label} must be at most ${e['maxlength'].requiredLength} characters.`;
+    if (e['min']) return `${label} cannot be less than ${e['min'].min}.`;
+    if (e['max']) return `${label} cannot be more than ${e['max'].max}.`;
+    if (e['dobFuture']) return 'Date of birth cannot be in the future.';
+    if (e['dobInvalid']) return 'Enter a valid date of birth.';
+    if (e['minAge']) return `Players must be at least ${e['minAge'].min} years old.`;
+    if (e['maxAge']) return `Players must be ${e['maxAge'].max} or younger.`;
+    if (e['photoType']) return 'Only JPG, JPEG or PNG images are allowed.';
+    if (e['photoSize']) return `The photo must be ${e['photoSize'].maxMb} MB or smaller.`;
+    if (e['duplicate']) return e['duplicate'] as string;
+    if (e['pattern']) {
+      if (/mobile|whatsapp|emergency/i.test(path)) return 'Enter a valid 10-digit Indian mobile number.';
+      if (/password/i.test(path)) return 'Use at least 8 characters with letters and numbers.';
+      if (/bestBowling/.test(path)) return 'Use the format wickets/runs, e.g. 4/23.';
+      if (/highestScore/.test(path)) return 'Use a number, optionally with * for not out, e.g. 87*.';
+      if (/fullName/.test(path)) return 'Use letters, spaces, dots, hyphens or apostrophes only.';
+      return `${label} is not in the right format.`;
+    }
+    return `${label} is not valid.`;
+  }
+
+  // ---------- Photo ----------
+  protected onFile(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.setPhoto(input.files?.[0] ?? null);
+    input.value = ''; // allow choosing the same file again after "Remove"
+  }
+
+  protected onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragOver.set(false);
+    this.setPhoto(event.dataTransfer?.files?.[0] ?? null);
+  }
+
+  protected removePhoto(): void {
+    this.setPhoto(null);
+  }
+
+  private setPhoto(file: File | null): void {
+    const ctrl = this.form.controls.photo;
+    ctrl.setValue(file);
+    ctrl.markAsTouched();
+    this.revokePreview();
+    if (file && ctrl.valid) this.preview.set(URL.createObjectURL(file));
+  }
+
+  private revokePreview(): void {
+    const url = this.preview();
+    if (url) URL.revokeObjectURL(url);
+    this.preview.set(null);
+  }
+
+  protected fileSize(f: File): string {
+    return f.size > 1024 * 1024 ? (f.size / 1024 / 1024).toFixed(1) + ' MB' : Math.round(f.size / 1024) + ' KB';
+  }
+
+  // ---------- Submit ----------
+  protected async submit(): Promise<void> {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      const firstBad = this.steps.findIndex((s) => this.group(s.key).invalid);
+      if (firstBad >= 0 && firstBad !== this.step()) { this.step.set(firstBad); }
+      queueMicrotask(() => this.focusFirstInvalid());
+      this.toast.error('Please check the form', 'Some fields need your attention.');
+      return;
+    }
+    this.submitting.set(true);
+    try {
+      const payload = await this.buildPayload();
+      this.registration.register(payload).pipe(finalize(() => this.submitting.set(false))).subscribe({
+        next: (res) => {
+          if (res.ok) {
+            this.result.set({ registrationNo: res.registrationNo, name: payload.name });
+            this.toast.success('Registration submitted', 'Your registration is now pending review.');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else {
+            this.toast.error('Registration failed', res.message ?? 'Please try again.');
+          }
+        },
+        error: (err: HttpErrorResponse) => this.handleError(err),
+      });
+    } catch {
+      this.submitting.set(false);
+      this.toast.error('Could not read the photo', 'Please choose the photo again.');
+    }
+  }
+
+  private async buildPayload(): Promise<RegistrationPayload> {
+    const v = this.form.getRawValue();
+    const p = v.personal, c = v.cricket, a = v.additional;
+    return {
+      name: p.fullName.trim(),
+      mobile_no: p.mobile,
+      age: ageFromDob(p.dob) ?? 0,
+      type_of_player: c.playerType,
+      photo: await RegistrationService.toDataUrl(v.photo!),
+      dob: p.dob,
+      gender: p.gender,
+      whatsapp_no: p.whatsapp,
+      email: p.email.trim().toLowerCase(),
+      address: p.address.trim(),
+      district: p.district.trim(),
+      state: p.state,
+      batting_style: c.battingStyle,
+      bowling_style: c.bowlingStyle,
+      previous_team: c.previousTeam.trim(),
+      previous_tournament: c.previousTournament.trim(),
+      prev_matches: c.prevMatches,
+      prev_runs: c.prevRuns,
+      highest_score: c.highestScore.trim(),
+      batting_avg: c.battingAvg,
+      prev_wickets: c.prevWickets,
+      best_bowling: c.bestBowling.replace(/\s+/g, ''),
+      bowling_avg: c.bowlingAvg,
+      experience: c.experience.trim(),
+      category: a.category,
+      availability: a.availability,
+      preferred_position: a.preferredPosition,
+      emergency_contact: a.emergencyContact,
+      password: v.account.password,
+      password_confirmation: v.account.confirmPassword,
+      terms_accepted: v.account.terms,
+    };
+  }
+
+  private handleError(err: HttpErrorResponse): void {
+    const body = (err.error ?? {}) as { message?: string; errors?: Record<string, string[] | string> };
+    if (err.status === 409 || err.status === 422) {
+      // Map server field errors (Phase 3: duplicate mobile / email) back onto the form.
+      const map: Record<string, string> = { mobile_no: 'personal.mobile', email: 'personal.email', whatsapp_no: 'personal.whatsapp' };
+      let mapped = false;
+      for (const [field, msgs] of Object.entries(body.errors ?? {})) {
+        const path = map[field];
+        if (!path) continue;
+        const msg = Array.isArray(msgs) ? msgs[0] : msgs;
+        const ctrl = this.form.get(path);
+        ctrl?.setErrors({ ...(ctrl.errors ?? {}), duplicate: msg });
+        ctrl?.markAsTouched();
+        mapped = true;
+      }
+      if (mapped) { this.step.set(0); queueMicrotask(() => this.focusFirstInvalid()); }
+      this.toast.error('Registration not accepted', body.message ?? 'Please correct the highlighted fields.');
+      return;
+    }
+    this.toast.error('Server error', err.status === 0 ? 'Cannot reach the server. Check your connection.' : body.message ?? 'Please try again later.');
+  }
+
+  protected startOver(): void {
+    this.form.reset();
+    this.revokePreview();
+    this.result.set(null);
+    this.step.set(0);
+    this.maxReached.set(0);
+  }
+
+  private focusFirstInvalid(): void {
+    setTimeout(() => {
+      const el = this.host.nativeElement.querySelector<HTMLElement>('#reg-form .ng-invalid:not(form):not([formgroupname]):not(fieldset)');
+      el?.focus();
+    });
+  }
+}

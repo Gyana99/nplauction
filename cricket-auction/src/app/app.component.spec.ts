@@ -1,27 +1,19 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
 import { AppComponent } from './app.component';
 
 describe('AppComponent', () => {
   beforeEach(() => TestBed.configureTestingModule({
-    imports: [AppComponent]
+    imports: [AppComponent],
+    providers: [provideRouter([]), provideHttpClient()],
   }));
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it(`should have the 'cricket-auction' title`, () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app.title).toEqual('cricket-auction');
-  });
-
-  it('should render title', () => {
+  it('should create the app shell with header and footer', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.content span')?.textContent).toContain('cricket-auction app is running!');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('app-site-header')).toBeTruthy();
+    expect(el.querySelector('app-site-footer')).toBeTruthy();
   });
 });

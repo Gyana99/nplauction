@@ -1,0 +1,41 @@
+<header class="site-header" [class.scrolled]="scrolled()">
+  <nav class="navbar navbar-expand-xl navbar-dark" aria-label="Main navigation">
+    <div class="container">
+      <a class="navbar-brand" routerLink="/" [attr.aria-label]="site.name + ' home'">
+        <img src="assets/img/npl-logo-sm.png" alt="" width="44" height="42">
+        <span class="brand-text">
+          <strong>{{ site.shortName }} {{ site.year }}</strong>
+          <small>{{ site.name }}</small>
+        </span>
+      </a>
+
+      <button class="navbar-toggler" type="button" (click)="menuOpen.set(!menuOpen())"
+              [attr.aria-expanded]="menuOpen()" aria-controls="siteNav" aria-label="Toggle navigation">
+        <i class="bi" [class.bi-list]="!menuOpen()" [class.bi-x-lg]="menuOpen()" aria-hidden="true"></i>
+      </button>
+
+      <div class="collapse navbar-collapse" id="siteNav" [class.show]="menuOpen()">
+        <ul class="navbar-nav mx-auto">
+          @for (item of nav; track item.path) {
+            <li class="nav-item">
+              <a class="nav-link" [routerLink]="item.path" routerLinkActive="active"
+                 [routerLinkActiveOptions]="{ exact: !!item.exact }" ariaCurrentWhenActive="page">{{ item.label }}</a>
+            </li>
+          }
+        </ul>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-theme" (click)="theme.toggle()"
+                  [attr.aria-label]="theme.theme() === 'light' ? 'Switch to dark theme' : 'Switch to light theme'">
+            <i class="bi" [class.bi-moon-stars]="theme.theme() === 'light'" [class.bi-sun]="theme.theme() === 'dark'" aria-hidden="true"></i>
+          </button>
+          <a class="btn btn-outline-light btn-sm btn-icon" routerLink="/login" routerLinkActive="active">
+            <i class="bi bi-person-circle" aria-hidden="true"></i> Login
+          </a>
+          <a class="btn btn-accent btn-sm btn-icon" routerLink="/register">
+            <i class="bi bi-pencil-square" aria-hidden="true"></i> <span class="btn-label-long">Player </span>Registration
+          </a>
+        </div>
+      </div>
+    </div>
+  </nav>
+</header>

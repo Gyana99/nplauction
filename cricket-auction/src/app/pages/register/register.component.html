@@ -1,0 +1,386 @@
+<app-page-header title="Player Registration"
+  [subtitle]="'Register for ' + site.shortName + ' ' + site.year + ' (' + site.season + '). Fields marked * are required.'" />
+
+<section class="section-sm section-surface">
+  <div class="container reg-container">
+
+    @if (result(); as r) {
+      <!-- ===== Confirmation ===== -->
+      <div class="form-section text-center confirm fade-up">
+        <div class="confirm-icon"><i class="bi bi-check-lg" aria-hidden="true"></i></div>
+        <h2 class="h1 mt-3">Registration received</h2>
+        <p class="lead">Thank you, <strong>{{ r.name }}</strong>. Your registration has been submitted.</p>
+        @if (r.registrationNo) {
+          <div class="player-id">
+            <span class="small text-uppercase text-muted-npl">Your Player Registration ID</span>
+            <strong>{{ r.registrationNo }}</strong>
+            <span class="small text-muted-npl">Keep this ID — you'll use it to log in.</span>
+          </div>
+        }
+        <div class="status-line">
+          <span class="badge rounded-pill text-bg-warning"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Pending</span>
+          <i class="bi bi-arrow-right" aria-hidden="true"></i>
+          <span class="badge rounded-pill text-bg-light border">Approved / Rejected</span>
+        </div>
+        <p class="text-muted-npl mx-auto" style="max-width: 32rem">
+          The organising committee will review your details. Log in with your
+          {{ r.registrationNo ? 'Player ID' : 'mobile number' }} and password to check your status.
+        </p>
+        <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+          <a class="btn btn-primary" routerLink="/login">Check my status</a>
+          <a class="btn btn-outline-primary" routerLink="/">Back to home</a>
+          <button type="button" class="btn btn-link" (click)="startOver()">Register another player</button>
+        </div>
+      </div>
+    } @else if (!reg.open) {
+      <div class="form-section text-center">
+        <i class="bi bi-lock display-5 text-muted" aria-hidden="true"></i>
+        <h2 class="mt-3">Registrations are closed</h2>
+        <p class="text-muted-npl">Registrations for {{ site.season }} are not open right now. Please check back later.</p>
+      </div>
+    } @else {
+      <!-- ===== Stepper ===== -->
+      <nav class="stepper" aria-label="Registration steps">
+        <div class="progress mb-3" role="progressbar" aria-label="Registration progress" [attr.aria-valuenow]="progress()" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar bg-success" [style.width.%]="progress()"></div>
+        </div>
+        <ol>
+          @for (s of steps; track s.key; let i = $index) {
+            <li>
+              <button type="button" class="step-btn" (click)="goTo(i)" [disabled]="i > maxReached() + 1"
+                      [class.active]="i === step()" [class.done]="stepDone(i)" [attr.aria-current]="i === step() ? 'step' : null"
+                      [attr.aria-label]="'Step ' + (i + 1) + ' of ' + steps.length + ': ' + s.label + (stepDone(i) ? ' (completed)' : '')">
+                <span class="step-dot">
+                  @if (stepDone(i)) { <i class="bi bi-check-lg" aria-hidden="true"></i> } @else { <i class="bi {{ s.icon }}" aria-hidden="true"></i> }
+                </span>
+                <span class="step-label">{{ s.label }}</span>
+              </button>
+            </li>
+          }
+        </ol>
+      </nav>
+
+      <form id="reg-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+
+        <!-- ===== 1. Personal ===== -->
+        @if (step() === 0) {
+          <fieldset class="form-section fade-up" formGroupName="personal">
+            <legend class="form-section-title"><span class="icon-tile"><i class="bi bi-person" aria-hidden="true"></i></span><h2>Personal information</h2></legend>
+            <div class="row g-3">
+              <div class="col-md-8">
+                <label class="form-label" for="fullName">Full name<span class="req">*</span></label>
+                <input id="fullName" class="form-control" formControlName="fullName" autocomplete="name" placeholder="As on your ID card"
+                       [class.is-invalid]="invalid('personal.fullName')" aria-describedby="fullName-err">
+                <div id="fullName-err" class="invalid-feedback">{{ error('personal.fullName', 'Full name') }}</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label" for="gender">Gender<span class="req">*</span></label>
+                <select id="gender" class="form-select" formControlName="gender" [class.is-invalid]="invalid('personal.gender')" aria-describedby="gender-err">
+                  <option value="" disabled>Select</option>
+                  @for (g of opts.genders; track g) { <option [value]="g">{{ g }}</option> }
+                </select>
+                <div id="gender-err" class="invalid-feedback">{{ error('personal.gender', 'Gender') }}</div>
+              </div>
+              <div class="col-sm-8 col-md-5">
+                <label class="form-label" for="dob">Date of birth<span class="req">*</span></label>
+                <input id="dob" type="date" class="form-control" formControlName="dob" [max]="maxDob"
+                       [class.is-invalid]="invalid('personal.dob')" aria-describedby="dob-err dob-help">
+                <div id="dob-err" class="invalid-feedback">{{ error('personal.dob', 'Date of birth') }}</div>
+                <div id="dob-help" class="form-text">Age {{ reg.minAge }}–{{ reg.maxAge }} on the registration date.</div>
+              </div>
+              <div class="col-sm-4 col-md-3">
+                <label class="form-label" for="age">Age</label>
+                <input id="age" class="form-control age-box" [value]="age() ?? '—'" readonly tabindex="-1" aria-live="polite">
+                <div class="form-text">Calculated</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label" for="email">Email address<span class="req">*</span></label>
+                <input id="email" type="email" class="form-control" formControlName="email" autocomplete="email" placeholder="name@example.com"
+                       [class.is-invalid]="invalid('personal.email')" aria-describedby="email-err">
+                <div id="email-err" class="invalid-feedback">{{ error('personal.email', 'Email') }}</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="mobile">Mobile number<span class="req">*</span></label>
+                <div class="input-group has-validation">
+                  <span class="input-group-text">+91</span>
+                  <input id="mobile" type="tel" inputmode="numeric" maxlength="10" class="form-control" formControlName="mobile" autocomplete="tel-national"
+                         placeholder="10-digit number" [class.is-invalid]="invalid('personal.mobile')" aria-describedby="mobile-err">
+                  <div id="mobile-err" class="invalid-feedback">{{ error('personal.mobile', 'Mobile number') }}</div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="whatsapp">WhatsApp number<span class="req">*</span></label>
+                <div class="input-group has-validation">
+                  <span class="input-group-text"><i class="bi bi-whatsapp" aria-hidden="true"></i></span>
+                  <input id="whatsapp" type="tel" inputmode="numeric" maxlength="10" class="form-control" formControlName="whatsapp"
+                         placeholder="10-digit number" [class.is-invalid]="invalid('personal.whatsapp')" aria-describedby="whatsapp-err">
+                  <div id="whatsapp-err" class="invalid-feedback">{{ error('personal.whatsapp', 'WhatsApp number') }}</div>
+                </div>
+                <div class="form-check mt-2">
+                  <input class="form-check-input" type="checkbox" id="sameAsMobile" formControlName="sameAsMobile">
+                  <label class="form-check-label small" for="sameAsMobile">Same as mobile number</label>
+                </div>
+              </div>
+              <div class="col-12">
+                <label class="form-label" for="address">Full address<span class="req">*</span></label>
+                <textarea id="address" rows="2" class="form-control" formControlName="address" autocomplete="street-address"
+                          placeholder="House / street, locality, PIN code" [class.is-invalid]="invalid('personal.address')" aria-describedby="address-err"></textarea>
+                <div id="address-err" class="invalid-feedback">{{ error('personal.address', 'Address') }}</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="district">District<span class="req">*</span></label>
+                <input id="district" class="form-control" formControlName="district" autocomplete="address-level2"
+                       [class.is-invalid]="invalid('personal.district')" aria-describedby="district-err">
+                <div id="district-err" class="invalid-feedback">{{ error('personal.district', 'District') }}</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="state">State<span class="req">*</span></label>
+                <select id="state" class="form-select" formControlName="state" [class.is-invalid]="invalid('personal.state')" aria-describedby="state-err">
+                  <option value="" disabled>Select state</option>
+                  @for (s of opts.states; track s) { <option [value]="s">{{ s }}</option> }
+                </select>
+                <div id="state-err" class="invalid-feedback">{{ error('personal.state', 'State') }}</div>
+              </div>
+            </div>
+          </fieldset>
+        }
+
+        <!-- ===== 2. Photo ===== -->
+        @if (step() === 1) {
+          <fieldset class="form-section fade-up">
+            <legend class="form-section-title"><span class="icon-tile orange"><i class="bi bi-camera" aria-hidden="true"></i></span><h2>Player photograph</h2></legend>
+            <div class="row g-4 align-items-center">
+              <div class="col-md-5">
+                <div class="photo-frame" [class.has-photo]="preview()">
+                  @if (preview()) {
+                    <img [src]="preview()" alt="Preview of your photo">
+                  } @else {
+                    <i class="bi bi-person-bounding-box" aria-hidden="true"></i>
+                    <span>No photo yet</span>
+                  }
+                </div>
+              </div>
+              <div class="col-md-7">
+                <label class="dropzone" for="photo" [class.drag]="dragOver()" [class.is-invalid]="invalid('photo')"
+                       (dragover)="$event.preventDefault(); dragOver.set(true)" (dragleave)="dragOver.set(false)" (drop)="onDrop($event)">
+                  <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+                  <strong>{{ preview() ? 'Replace photo' : 'Choose a photo' }}<span class="req">*</span></strong>
+                  <span class="small text-muted-npl">or drag and drop it here · JPG, JPEG or PNG · up to {{ reg.maxPhotoMb }} MB</span>
+                </label>
+                <input id="photo" class="visually-hidden" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" (change)="onFile($event)" aria-describedby="photo-err photo-help">
+                @if (invalid('photo')) { <div id="photo-err" class="invalid-feedback d-block">{{ error('photo', 'A player photo') }}</div> }
+                @if (form.controls.photo.value; as f) {
+                  <div class="file-chip mt-3">
+                    <i class="bi bi-file-earmark-image" aria-hidden="true"></i>
+                    <span class="text-truncate">{{ f.name }}</span>
+                    <span class="text-muted-npl small flex-none">{{ fileSize(f) }}</span>
+                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="removePhoto()">Remove</button>
+                  </div>
+                }
+                <ul id="photo-help" class="small text-muted-npl mt-3 mb-0 ps-3">
+                  <li>A recent, clear photo of your face (passport style works best).</li>
+                  <li>Plain background, no sunglasses or caps.</li>
+                </ul>
+              </div>
+            </div>
+          </fieldset>
+        }
+
+        <!-- ===== 3. Cricket ===== -->
+        @if (step() === 2) {
+          <fieldset class="form-section fade-up" formGroupName="cricket">
+            <legend class="form-section-title"><span class="icon-tile navy"><i class="bi bi-trophy" aria-hidden="true"></i></span><h2>Cricket information</h2></legend>
+            <div class="row g-3">
+              <div class="col-12">
+                <span class="form-label d-block" id="ptype-label">Player type<span class="req">*</span></span>
+                <div class="choice-grid" role="radiogroup" aria-labelledby="ptype-label">
+                  @for (t of opts.types; track t) {
+                    <input class="btn-check" type="radio" [id]="'pt-' + $index" formControlName="playerType" [value]="t">
+                    <label class="btn btn-outline-primary" [for]="'pt-' + $index">{{ t }}</label>
+                  }
+                </div>
+                @if (invalid('cricket.playerType')) { <div class="invalid-feedback d-block">{{ error('cricket.playerType', 'Player type') }}</div> }
+              </div>
+              <div class="col-md-6">
+                <span class="form-label d-block" id="bat-label">Batting style<span class="req">*</span></span>
+                <div class="choice-grid two" role="radiogroup" aria-labelledby="bat-label">
+                  @for (b of opts.batting; track b) {
+                    <input class="btn-check" type="radio" [id]="'bs-' + $index" formControlName="battingStyle" [value]="b">
+                    <label class="btn btn-outline-primary" [for]="'bs-' + $index">{{ b }}</label>
+                  }
+                </div>
+                @if (invalid('cricket.battingStyle')) { <div class="invalid-feedback d-block">{{ error('cricket.battingStyle', 'Batting style') }}</div> }
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="bowlingStyle">Bowling style<span class="req">*</span></label>
+                <select id="bowlingStyle" class="form-select" formControlName="bowlingStyle" [class.is-invalid]="invalid('cricket.bowlingStyle')">
+                  <option value="" disabled>Select bowling style</option>
+                  @for (b of opts.bowling; track b) { <option [value]="b">{{ b }}</option> }
+                </select>
+                <div class="invalid-feedback">{{ error('cricket.bowlingStyle', 'Bowling style') }}</div>
+              </div>
+
+              <div class="col-12"><h3 class="h6 sub-head">Previous record <span class="text-muted-npl fw-normal">(optional)</span></h3></div>
+              <div class="col-md-6">
+                <label class="form-label" for="previousTeam">Previous team name</label>
+                <input id="previousTeam" class="form-control" formControlName="previousTeam" [class.is-invalid]="invalid('cricket.previousTeam')">
+                <div class="invalid-feedback">{{ error('cricket.previousTeam', 'Previous team') }}</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="previousTournament">Previous tournament</label>
+                <input id="previousTournament" class="form-control" formControlName="previousTournament" [class.is-invalid]="invalid('cricket.previousTournament')">
+                <div class="invalid-feedback">{{ error('cricket.previousTournament', 'Previous tournament') }}</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label" for="prevMatches">Matches</label>
+                <input id="prevMatches" type="number" min="0" inputmode="numeric" class="form-control" formControlName="prevMatches" [class.is-invalid]="invalid('cricket.prevMatches')">
+                <div class="invalid-feedback">{{ error('cricket.prevMatches', 'Matches') }}</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label" for="prevRuns">Runs</label>
+                <input id="prevRuns" type="number" min="0" inputmode="numeric" class="form-control" formControlName="prevRuns" [class.is-invalid]="invalid('cricket.prevRuns')">
+                <div class="invalid-feedback">{{ error('cricket.prevRuns', 'Runs') }}</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label" for="highestScore">Highest score</label>
+                <input id="highestScore" class="form-control" formControlName="highestScore" placeholder="e.g. 87*" [class.is-invalid]="invalid('cricket.highestScore')">
+                <div class="invalid-feedback">{{ error('cricket.highestScore', 'Highest score') }}</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label" for="battingAvg">Batting average</label>
+                <input id="battingAvg" type="number" min="0" step="0.01" inputmode="decimal" class="form-control" formControlName="battingAvg" [class.is-invalid]="invalid('cricket.battingAvg')">
+                <div class="invalid-feedback">{{ error('cricket.battingAvg', 'Batting average') }}</div>
+              </div>
+              <div class="col-6 col-md-4">
+                <label class="form-label" for="prevWickets">Wickets</label>
+                <input id="prevWickets" type="number" min="0" inputmode="numeric" class="form-control" formControlName="prevWickets" [class.is-invalid]="invalid('cricket.prevWickets')">
+                <div class="invalid-feedback">{{ error('cricket.prevWickets', 'Wickets') }}</div>
+              </div>
+              <div class="col-6 col-md-4">
+                <label class="form-label" for="bestBowling">Best bowling</label>
+                <input id="bestBowling" class="form-control" formControlName="bestBowling" placeholder="e.g. 4/23" [class.is-invalid]="invalid('cricket.bestBowling')">
+                <div class="invalid-feedback">{{ error('cricket.bestBowling', 'Best bowling') }}</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label" for="bowlingAvg">Bowling average</label>
+                <input id="bowlingAvg" type="number" min="0" step="0.01" inputmode="decimal" class="form-control" formControlName="bowlingAvg" [class.is-invalid]="invalid('cricket.bowlingAvg')">
+                <div class="invalid-feedback">{{ error('cricket.bowlingAvg', 'Bowling average') }}</div>
+              </div>
+              <div class="col-12">
+                <label class="form-label" for="experience">Previous cricket experience</label>
+                <textarea id="experience" rows="3" class="form-control" formControlName="experience" maxlength="1000"
+                          placeholder="Clubs, leagues, achievements…" [class.is-invalid]="invalid('cricket.experience')"></textarea>
+                <div class="form-text text-end">{{ form.controls.cricket.controls.experience.value.length }}/1000</div>
+              </div>
+            </div>
+          </fieldset>
+        }
+
+        <!-- ===== 4. Additional ===== -->
+        @if (step() === 3) {
+          <fieldset class="form-section fade-up" formGroupName="additional">
+            <legend class="form-section-title"><span class="icon-tile"><i class="bi bi-card-checklist" aria-hidden="true"></i></span><h2>Additional information</h2></legend>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label" for="category">Player category <span class="text-muted-npl fw-normal">(if applicable)</span></label>
+                <select id="category" class="form-select" formControlName="category">
+                  <option value="">Not applicable</option>
+                  @for (c of opts.categories; track c) { <option [value]="c">{{ c }}</option> }
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="availability">Availability<span class="req">*</span></label>
+                <select id="availability" class="form-select" formControlName="availability" [class.is-invalid]="invalid('additional.availability')">
+                  <option value="" disabled>Select availability</option>
+                  @for (a of opts.availability; track a) { <option [value]="a">{{ a }}</option> }
+                </select>
+                <div class="invalid-feedback">{{ error('additional.availability', 'Availability') }}</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="preferredPosition">Preferred playing position</label>
+                <select id="preferredPosition" class="form-select" formControlName="preferredPosition">
+                  <option value="">No preference</option>
+                  @for (p of opts.positions; track p) { <option [value]="p">{{ p }}</option> }
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="emergencyContact">Emergency contact number<span class="req">*</span></label>
+                <div class="input-group has-validation">
+                  <span class="input-group-text">+91</span>
+                  <input id="emergencyContact" type="tel" inputmode="numeric" maxlength="10" class="form-control" formControlName="emergencyContact"
+                         [class.is-invalid]="invalid('additional.emergencyContact')" aria-describedby="ec-err">
+                  <div id="ec-err" class="invalid-feedback">{{ error('additional.emergencyContact', 'Emergency contact') }}</div>
+                </div>
+              </div>
+            </div>
+          </fieldset>
+        }
+
+        <!-- ===== 5. Account + declaration ===== -->
+        @if (step() === 4) {
+          <fieldset class="form-section fade-up" formGroupName="account">
+            <legend class="form-section-title"><span class="icon-tile orange"><i class="bi bi-shield-lock" aria-hidden="true"></i></span><h2>Account &amp; declaration</h2></legend>
+            <p class="text-muted-npl">Set a password to log in later and check your registration status.</p>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label" for="password">Password<span class="req">*</span></label>
+                <div class="input-group has-validation">
+                  <input id="password" [type]="showPassword() ? 'text' : 'password'" class="form-control" formControlName="password" autocomplete="new-password"
+                         [class.is-invalid]="invalid('account.password')" aria-describedby="pw-err pw-help">
+                  <button type="button" class="btn btn-outline-secondary" (click)="showPassword.set(!showPassword())"
+                          [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">
+                    <i class="bi" [class.bi-eye]="!showPassword()" [class.bi-eye-slash]="showPassword()" aria-hidden="true"></i>
+                  </button>
+                  <div id="pw-err" class="invalid-feedback">{{ error('account.password', 'Password') }}</div>
+                </div>
+                <div id="pw-help" class="form-text">At least 8 characters, with letters and numbers.</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="confirmPassword">Confirm password<span class="req">*</span></label>
+                <input id="confirmPassword" [type]="showPassword() ? 'text' : 'password'" class="form-control" formControlName="confirmPassword" autocomplete="new-password"
+                       [class.is-invalid]="invalid('account.confirmPassword') || (form.controls.account.hasError('passwordMismatch') && form.controls.account.controls.confirmPassword.touched)"
+                       aria-describedby="cpw-err">
+                <div id="cpw-err" class="invalid-feedback">
+                  {{ form.controls.account.hasError('passwordMismatch') ? 'Passwords do not match.' : error('account.confirmPassword', 'Confirm password') }}
+                </div>
+              </div>
+
+              <div class="col-12"><h3 class="h6 sub-head">Registration declaration</h3></div>
+              <div class="col-12">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="terms" formControlName="terms" [class.is-invalid]="invalid('account.terms')">
+                  <label class="form-check-label" for="terms">I accept the league's terms and conditions and code of conduct.<span class="req">*</span></label>
+                  <div class="invalid-feedback">You must accept the terms and conditions.</div>
+                </div>
+                <div class="form-check mt-2">
+                  <input class="form-check-input" type="checkbox" id="confirmInfo" formControlName="confirmInfo" [class.is-invalid]="invalid('account.confirmInfo')">
+                  <label class="form-check-label" for="confirmInfo">I confirm that the information I have submitted is correct.<span class="req">*</span></label>
+                  <div class="invalid-feedback">Please confirm your information is correct.</div>
+                </div>
+              </div>
+            </div>
+          </fieldset>
+        }
+
+        <!-- ===== Actions ===== -->
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline-primary btn-icon" (click)="back()" [disabled]="step() === 0 || submitting()">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
+          </button>
+          <span class="small text-muted-npl d-none d-sm-inline">Step {{ step() + 1 }} of {{ steps.length }}</span>
+          @if (step() < steps.length - 1) {
+            <button type="button" class="btn btn-primary btn-icon" (click)="next()">Next <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+          } @else {
+            <button type="submit" class="btn btn-accent btn-icon" [disabled]="submitting()">
+              @if (submitting()) {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Submitting…
+              } @else {
+                <i class="bi bi-send" aria-hidden="true"></i> Submit registration
+              }
+            </button>
+          }
+        </div>
+      </form>
+    }
+  </div>
+</section>

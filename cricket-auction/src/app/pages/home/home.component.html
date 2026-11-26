@@ -1,0 +1,151 @@
+<!-- Hero -->
+<section class="hero" [class.has-photo]="!!site.heroImage" [style.background-image]="site.heroImage ? 'url(' + site.heroImage + ')' : null">
+  <div class="container position-relative">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7 fade-up">
+        <span class="eyebrow">{{ site.season }} · {{ site.year }}</span>
+        <h1 class="hero-title">{{ site.name }}</h1>
+        <p class="hero-lead">{{ site.tagline }} {{ site.intro }}</p>
+        <div class="d-flex flex-wrap gap-2 mt-4">
+          @if (site.registration.open) {
+            <a class="btn btn-accent btn-lg btn-icon" routerLink="/register"><i class="bi bi-pencil-square" aria-hidden="true"></i> Register as a player</a>
+          }
+          <a class="btn btn-outline-light btn-lg btn-icon" routerLink="/players"><i class="bi bi-people" aria-hidden="true"></i> View players</a>
+        </div>
+        @if (site.registration.open) {
+          <p class="hero-note"><i class="bi bi-circle-fill text-success" aria-hidden="true"></i> Registrations are open for {{ site.season }}</p>
+        }
+      </div>
+      <div class="col-lg-5 text-center d-none d-lg-block">
+        <img class="hero-badge" src="assets/img/npl-logo.png" alt="{{ site.name }} {{ site.season }} {{ site.year }} badge" width="334" height="320">
+      </div>
+    </div>
+  </div>
+  <div class="hero-stats">
+    <div class="container">
+      <div class="row g-0">
+        @for (s of stats(); track s.label) {
+          <div class="col-6 col-md-3 hero-stat">
+            <div class="value">{{ s.value }}</div>
+            <div class="label">{{ s.label }}</div>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How it works -->
+<section class="section">
+  <div class="container">
+    <div class="section-title">
+      <span class="eyebrow">How it works</span>
+      <h2>From registration to the final</h2>
+      <p>Four simple steps take you from signing up to playing under the lights.</p>
+    </div>
+    <div class="row g-4">
+      @for (step of steps; track step.title; let i = $index) {
+        <div class="col-sm-6 col-lg-3">
+          <div class="npl-card hoverable p-4">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+              <div class="icon-tile" [class.orange]="i % 2 === 1"><i class="bi {{ step.icon }}" aria-hidden="true"></i></div>
+              <span class="step-no">0{{ i + 1 }}</span>
+            </div>
+            <h3 class="h4">{{ step.title }}</h3>
+            <p class="text-muted-npl mb-0">{{ step.text }}</p>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Featured players -->
+<section class="section section-surface">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 section-title">
+      <div>
+        <span class="eyebrow">Player pool</span>
+        <h2>Recently approved players</h2>
+        <p>Every approved player goes into the {{ site.year }} auction.</p>
+      </div>
+      <a class="btn btn-outline-primary btn-icon" routerLink="/players">All players <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+    @if (players() === undefined) {
+      <div class="row g-4">
+        @for (n of [1, 2, 3, 4]; track n) { <div class="col-sm-6 col-lg-3"><div class="skeleton" style="height: 360px"></div></div> }
+      </div>
+    } @else if (featured().length) {
+      <div class="row g-4">
+        @for (p of featured(); track p.id) { <div class="col-sm-6 col-lg-3"><app-player-card [player]="p" /></div> }
+      </div>
+    } @else {
+      <div class="empty-state">
+        <i class="bi bi-people" aria-hidden="true"></i>
+        <h3>No approved players yet</h3>
+        <p class="mb-3">Be one of the first — registrations are reviewed by the organising committee.</p>
+        <a class="btn btn-accent" routerLink="/register">Register now</a>
+      </div>
+    }
+  </div>
+</section>
+
+<!-- Key dates + live scores -->
+<section class="section">
+  <div class="container">
+    <div class="row g-5">
+      <div class="col-lg-7">
+        <div class="section-title">
+          <span class="eyebrow">Season calendar</span>
+          <h2>Key dates</h2>
+        </div>
+        <ol class="timeline list-unstyled">
+          @for (t of site.timeline; track t.label) {
+            <li>
+              <span class="dot"><i class="bi {{ t.icon }}" aria-hidden="true"></i></span>
+              <div><strong>{{ t.label }}</strong><span class="d-block text-muted-npl small">{{ t.date }}</span></div>
+            </li>
+          }
+        </ol>
+      </div>
+      <div class="col-lg-5">
+        <div class="live-card">
+          <span class="eyebrow">Match centre</span>
+          <h2 class="h3 mt-2">Live scores & scorecards</h2>
+          <p class="text-white-50">Ball-by-ball scoring for every NPL match is powered by our Run Count scoring app.</p>
+          <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-accent btn-icon" routerLink="/fixtures"><i class="bi bi-calendar-event" aria-hidden="true"></i> Fixtures</a>
+            @if (runCountUrl) {
+              <a class="btn btn-outline-light btn-icon" [href]="runCountUrl" target="_blank" rel="noopener">
+                <i class="bi bi-broadcast" aria-hidden="true"></i> Live scores <span class="visually-hidden">(opens in a new tab)</span>
+              </a>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Teams strip -->
+@if (teams()?.length) {
+  <section class="section-sm section-surface">
+    <div class="container">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <h2 class="h4 mb-0">{{ teams()!.length }} franchises · one trophy</h2>
+        <div class="d-flex flex-wrap gap-2">
+          @for (t of teams()!; track t.id) { <a class="team-chip" routerLink="/teams">{{ t.short_name | uppercase }} <span>{{ t.team_name }}</span></a> }
+        </div>
+      </div>
+    </div>
+  </section>
+}
+
+<!-- CTA -->
+<section class="section cta-band">
+  <div class="container text-center">
+    <h2 class="display-6">Think you've got what it takes?</h2>
+    <p class="lead text-white-50 mx-auto" style="max-width: 36rem">Register for {{ site.shortName }} {{ site.year }} and put your name in front of every franchise owner.</p>
+    <a class="btn btn-accent btn-lg btn-icon mt-2" routerLink="/register"><i class="bi bi-pencil-square" aria-hidden="true"></i> Start registration</a>
+  </div>
+</section>

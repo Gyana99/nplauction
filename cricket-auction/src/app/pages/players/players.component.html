@@ -1,0 +1,79 @@
+<app-page-header title="Registered Players" subtitle="Every player approved by the organising committee for the NPL auction." />
+
+<section class="section-sm">
+  <div class="container">
+    <!-- Filters -->
+    <div class="npl-card p-3 p-md-4 mb-4" role="search">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-5">
+          <label class="form-label" for="q">Search by name</label>
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+            <input id="q" type="search" class="form-control" placeholder="e.g. Rahul" [ngModel]="search()" (ngModelChange)="search.set($event)">
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label" for="type">Player type</label>
+          <select id="type" class="form-select" [ngModel]="type()" (ngModelChange)="type.set($event)">
+            <option value="">All types</option>
+            @for (t of types; track t) { <option [value]="t">{{ t }}</option> }
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label" for="age">Age</label>
+          <select id="age" class="form-select" [ngModel]="ageIdx()" (ngModelChange)="ageIdx.set(+$event)">
+            @for (a of ageFilters; track a.label; let i = $index) { <option [value]="i">{{ a.label }}</option> }
+          </select>
+        </div>
+        <div class="col-md-2 d-grid">
+          <button type="button" class="btn btn-outline-secondary" (click)="clear()" [disabled]="!hasFilters()">Clear filters</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="results" class="d-flex justify-content-between align-items-center mb-3" aria-live="polite">
+      @if (players()) {
+        <p class="mb-0 text-muted-npl"><strong class="text-body">{{ filtered().length }}</strong> of {{ players()!.length }} players</p>
+        @if (pages() > 1) { <p class="mb-0 small text-muted-npl">Page {{ page() }} of {{ pages() }}</p> }
+      }
+    </div>
+
+    @if (players() === undefined) {
+      <div class="row g-4">
+        @for (n of [1, 2, 3, 4, 5, 6, 7, 8]; track n) { <div class="col-sm-6 col-lg-4 col-xl-3"><div class="skeleton" style="height: 360px"></div></div> }
+      </div>
+    } @else if (players() === null) {
+      <app-empty-state icon="bi-wifi-off" title="Couldn't load players" message="The server didn't respond. Please refresh the page or try again later." />
+    } @else if (!players()!.length) {
+      <app-empty-state icon="bi-people" title="No approved players yet" message="Approved players will appear here once the committee reviews registrations.">
+        <a class="btn btn-accent" routerLink="/register">Register now</a>
+      </app-empty-state>
+    } @else if (!filtered().length) {
+      <app-empty-state icon="bi-search" title="No players match your filters" message="Try a different name, type or age group.">
+        <button type="button" class="btn btn-outline-primary" (click)="clear()">Clear filters</button>
+      </app-empty-state>
+    } @else {
+      <div class="row g-4">
+        @for (p of visible(); track p.id) { <div class="col-sm-6 col-lg-4 col-xl-3 fade-up"><app-player-card [player]="p" /></div> }
+      </div>
+
+      @if (pages() > 1) {
+        <nav class="mt-5" aria-label="Player pages">
+          <ul class="pagination justify-content-center flex-wrap">
+            <li class="page-item" [class.disabled]="page() === 1">
+              <button type="button" class="page-link" (click)="goPage(page() - 1)" aria-label="Previous page"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+            </li>
+            @for (n of pageNumbers(); track n) {
+              <li class="page-item" [class.active]="n === page()">
+                <button type="button" class="page-link" (click)="goPage(n)" [attr.aria-current]="n === page() ? 'page' : null">{{ n }}</button>
+              </li>
+            }
+            <li class="page-item" [class.disabled]="page() === pages()">
+              <button type="button" class="page-link" (click)="goPage(page() + 1)" aria-label="Next page"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            </li>
+          </ul>
+        </nav>
+      }
+    }
+  </div>
+</section>

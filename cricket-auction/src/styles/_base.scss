@@ -1,0 +1,184 @@
+// Base layer + shared NPL pieces used across pages.
+
+:root {
+  --npl-navy-950: #{$npl-navy-950};
+  --npl-navy-900: #{$npl-navy-900};
+  --npl-navy-800: #{$npl-navy-800};
+  --npl-navy-700: #{$npl-navy-700};
+  --npl-green: #{$npl-green-500};
+  --npl-green-dark: #{$npl-green-600};
+  --npl-orange: #{$npl-orange-500};
+  --npl-orange-dark: #{$npl-orange-600};
+  --npl-gold: #{$npl-gold-500};
+  --npl-surface: #{$npl-surface};
+  --npl-muted: #{$npl-muted};
+  --npl-radius: #{$npl-radius};
+  --npl-radius-lg: #{$npl-radius-lg};
+  --npl-shadow: #{$npl-shadow};
+  --npl-shadow-lg: #{$npl-shadow-lg};
+  --npl-ease: #{$npl-ease};
+  --npl-header-h: 72px;
+}
+
+[data-bs-theme='dark'] {
+  --bs-body-bg: #{$npl-navy-950};
+  --bs-body-color: #dfe6f1;
+  --npl-surface: #{$npl-navy-900};
+  --npl-muted: #9fb0c9;
+  --bs-card-bg: #{$npl-navy-900};
+  --bs-border-color: rgba(255, 255, 255, 0.1);
+  --bs-secondary-color: #9fb0c9;
+  --bs-tertiary-bg: #{$npl-navy-800};
+
+  // Navy-on-navy fixes for dark mode.
+  .btn-outline-primary {
+    --bs-btn-color: #dfe6f1; --bs-btn-border-color: rgba(255, 255, 255, 0.35);
+    --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #{$npl-navy-700}; --bs-btn-hover-border-color: #{$npl-navy-700};
+    --bs-btn-active-bg: #{$npl-navy-700}; --bs-btn-disabled-color: #9fb0c9; --bs-btn-disabled-border-color: rgba(255, 255, 255, 0.2);
+  }
+  .btn-primary { --bs-btn-bg: #{$npl-navy-700}; --bs-btn-border-color: #{$npl-navy-700}; }
+  .page-link { --bs-pagination-color: #dfe6f1; }
+  .badge-role.all-rounder { background: rgba(255, 255, 255, 0.12); color: #dfe6f1; }
+}
+
+html { scroll-behavior: smooth; }
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}
+main { flex: 1 0 auto; }
+
+h1, h2, h3, .display-1, .display-2, .display-3, .display-4, .display-5, .display-6 {
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+:focus-visible { outline: 3px solid rgba($npl-orange-500, 0.6); outline-offset: 2px; }
+
+.skip-link {
+  position: absolute; left: 1rem; top: -3rem; z-index: 2000;
+  background: $npl-orange-500; color: #fff; padding: 0.5rem 1rem; border-radius: $npl-radius-sm;
+  &:focus { top: 1rem; }
+}
+
+// ---------- Typography helpers ----------
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  font-family: $npl-font-display; font-weight: 700; font-size: 0.95rem;
+  letter-spacing: 0.14em; text-transform: uppercase; color: $npl-green-500;
+  &::before { content: ''; width: 1.75rem; height: 3px; background: $npl-orange-500; border-radius: 2px; }
+}
+.text-muted-npl { color: var(--npl-muted) !important; }
+
+// ---------- Sections ----------
+.section { padding: 4rem 0; }
+.section-sm { padding: 2.5rem 0; }
+.section-surface { background: var(--npl-surface); }
+.section-navy { background: $npl-navy-900; color: #fff; .text-muted-npl { color: #a9b8d0 !important; } }
+@media (min-width: 992px) { .section { padding: 5.5rem 0; } }
+
+.section-title {
+  margin-bottom: 2rem;
+  h2 { font-size: clamp(1.9rem, 4vw, 2.75rem); margin: 0.5rem 0 0.5rem; }
+  p { color: var(--npl-muted); max-width: 42rem; margin: 0; }
+}
+
+// ---------- Buttons ----------
+.btn-accent {
+  --bs-btn-color: #fff; --bs-btn-bg: #{$npl-orange-500}; --bs-btn-border-color: #{$npl-orange-500};
+  --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #{$npl-orange-600}; --bs-btn-hover-border-color: #{$npl-orange-600};
+  --bs-btn-active-bg: #{$npl-orange-600}; --bs-btn-active-border-color: #{$npl-orange-600};
+  --bs-btn-disabled-bg: #{$npl-orange-500}; --bs-btn-disabled-border-color: #{$npl-orange-500};
+  --bs-btn-focus-shadow-rgb: 244, 122, 32;
+}
+.btn { transition: transform 0.15s $npl-ease, background-color 0.15s, box-shadow 0.15s; }
+.btn:not(:disabled):hover { transform: translateY(-1px); }
+.btn-icon { display: inline-flex; align-items: center; gap: 0.5rem; }
+
+// ---------- Page header (inner pages) ----------
+.page-header {
+  background: $npl-navy-900; color: #fff; padding: 3rem 0 2.5rem; position: relative; overflow: hidden;
+  border-bottom: 4px solid $npl-orange-500;
+  &::after { // subtle pitch stripes texture
+    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.06;
+    background: repeating-linear-gradient(90deg, #fff 0 2px, transparent 2px 64px);
+  }
+  h1 { font-size: clamp(2rem, 5vw, 3.25rem); margin: 0.5rem 0; }
+  p { color: #b6c3d8; max-width: 44rem; margin: 0; }
+  .breadcrumb { --bs-breadcrumb-divider-color: #7f93b3; --bs-breadcrumb-item-active-color: #b6c3d8; margin: 0; font-size: 0.875rem; }
+  .breadcrumb a { color: #fff; text-decoration: none; }
+}
+
+// ---------- Cards ----------
+.npl-card {
+  background: var(--bs-card-bg, #fff); border: 1px solid var(--bs-border-color-translucent);
+  border-radius: $npl-radius-lg; box-shadow: $npl-shadow-sm; height: 100%;
+  transition: transform 0.2s $npl-ease, box-shadow 0.2s $npl-ease;
+  &.hoverable:hover { transform: translateY(-4px); box-shadow: $npl-shadow; }
+}
+.icon-tile {
+  width: 3rem; height: 3rem; border-radius: $npl-radius; display: grid; place-items: center; font-size: 1.35rem;
+  background: $npl-green-100; color: $npl-green-600;
+  &.orange { background: $npl-orange-100; color: $npl-orange-600; }
+  &.navy { background: $npl-navy-100; color: $npl-navy-800; }
+}
+
+// Player avatar with initials fallback
+.avatar {
+  width: 100%; aspect-ratio: 1 / 1; border-radius: $npl-radius; overflow: hidden; background: $npl-navy-800;
+  display: grid; place-items: center; color: #fff; font-family: $npl-font-display; font-weight: 800; font-size: 2.5rem;
+  img { width: 100%; height: 100%; object-fit: cover; }
+}
+
+.badge-role {
+  font-family: $npl-font-display; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  font-size: 0.75rem; padding: 0.35em 0.65em; border-radius: 999px;
+  &.batsman { background: $npl-orange-100; color: $npl-orange-600; }
+  &.bowler { background: $npl-green-100; color: $npl-green-600; }
+  &.all-rounder { background: $npl-navy-100; color: $npl-navy-800; }
+  &.wicket-keeper { background: #f3e9cf; color: #8a6514; }
+}
+
+.stat {
+  .stat-value { font-family: $npl-font-display; font-weight: 800; font-size: 1.6rem; line-height: 1; }
+  .stat-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--npl-muted); }
+}
+
+// ---------- Forms ----------
+.form-section {
+  background: var(--bs-card-bg, #fff); border: 1px solid var(--bs-border-color-translucent);
+  border-radius: $npl-radius-lg; padding: 1.5rem; box-shadow: $npl-shadow-sm;
+  @media (min-width: 768px) { padding: 2rem; }
+  .form-section-title { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem;
+    h2 { font-size: 1.5rem; margin: 0; } }
+}
+.form-label .req { color: $danger; margin-left: 0.15rem; }
+.form-text { color: var(--npl-muted); }
+
+// ---------- Empty / loading ----------
+.empty-state {
+  text-align: center; padding: 3rem 1.5rem; border: 2px dashed var(--bs-border-color); border-radius: $npl-radius-lg;
+  color: var(--npl-muted);
+  .bi { font-size: 2.5rem; color: $npl-green-500; display: block; margin-bottom: 0.75rem; }
+  h3 { font-size: 1.4rem; color: var(--bs-body-color); }
+}
+.skeleton {
+  background: var(--npl-surface); border-radius: $npl-radius; position: relative; overflow: hidden;
+  &::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+    animation: npl-shimmer 1.4s infinite; }
+}
+@keyframes npl-shimmer { to { transform: translateX(100%); } }
+
+// ---------- Entrance motion (subtle) ----------
+.fade-up { animation: npl-fade-up 0.5s $npl-ease both; }
+@keyframes npl-fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+// ---------- Toasts ----------
+.toast-stack { position: fixed; right: 1rem; bottom: 1rem; z-index: 1090; display: grid; gap: 0.5rem; width: min(380px, calc(100vw - 2rem)); }

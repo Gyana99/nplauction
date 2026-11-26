@@ -1,0 +1,57 @@
+.site-header {
+  position: sticky; top: 0; z-index: 1030;
+  background: var(--npl-navy-900);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  transition: box-shadow 0.2s, background-color 0.2s;
+  &.scrolled { background: var(--npl-navy-950); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); }
+}
+
+.navbar { min-height: var(--npl-header-h); padding: 0.5rem 0; }
+
+.navbar-brand {
+  display: flex; align-items: center; gap: 0.6rem; margin-right: 1.5rem;
+  img { flex: none; }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.05; }
+  strong { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.35rem; letter-spacing: 0.04em; }
+  small { font-size: 0.7rem; color: #a9b8d0; letter-spacing: 0.02em; }
+}
+
+.navbar-toggler {
+  border: 0; color: #fff; font-size: 1.75rem; padding: 0.25rem 0.5rem;
+  &:focus { box-shadow: none; }
+}
+
+.nav-link {
+  color: #c9d4e5; font-weight: 500; font-size: 0.9rem; padding: 0.5rem 0.6rem !important; white-space: nowrap;
+  border-radius: 0.375rem; position: relative; transition: color 0.15s;
+  @media (min-width: 1200px) and (max-width: 1399.98px) { font-size: 0.85rem; padding: 0.5rem 0.45rem !important; }
+  &:hover { color: #fff; }
+  &.active { color: #fff; }
+  &.active::after {
+    content: ''; position: absolute; left: 0.75rem; right: 0.75rem; bottom: 0.1rem; height: 3px;
+    background: var(--npl-orange); border-radius: 2px;
+  }
+}
+
+.nav-actions { display: flex; align-items: center; gap: 0.5rem; .btn { white-space: nowrap; } }
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+  .navbar-brand { margin-right: 0.75rem; small { display: none; } }
+  .nav-actions .btn-label-long { display: none; }
+}
+
+.btn-theme {
+  color: #c9d4e5; border: 1px solid rgba(255, 255, 255, 0.2); width: 2.25rem; height: 2.25rem;
+  padding: 0; display: grid; place-items: center; border-radius: 999px;
+  &:hover { color: #fff; border-color: #fff; }
+}
+
+@media (max-width: 1199.98px) {
+  .navbar-collapse { padding: 0.75rem 0 1rem; max-height: calc(100vh - var(--npl-header-h)); overflow-y: auto; }
+  .nav-link { padding: 0.75rem 0.5rem !important; border-bottom: 1px solid rgba(255, 255, 255, 0.06); border-radius: 0; }
+  .nav-link.active::after { left: 0; right: auto; top: 0.6rem; bottom: 0.6rem; width: 3px; height: auto; }
+  .nav-actions { flex-wrap: wrap; margin-top: 1rem; .btn:not(.btn-theme) { flex: 1 1 auto; justify-content: center; } }
+}
+
+@media (max-width: 400px) {
+  .navbar-brand small { display: none; }
+}

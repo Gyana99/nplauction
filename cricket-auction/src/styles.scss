@@ -1,4 +1,45 @@
-body{
-  height: 100vh;
-  margin:0!important;
-}
+// Global styles: NPL tokens -> Bootstrap 5 theme -> base -> shared pieces.
+@import 'tokens';
+
+// ---- Bootstrap overrides (must come before Bootstrap) ----
+$primary: $npl-navy-800;
+$secondary: $npl-muted;
+$success: $npl-green-500;
+$warning: $npl-orange-500;
+$info: #2a7de1;
+$danger: #d93a3a;
+$light: $npl-surface;
+$dark: $npl-navy-900;
+
+$body-color: $npl-ink;
+$body-bg: $npl-white;
+$link-color: $npl-green-600;
+$link-hover-color: $npl-orange-600;
+
+$font-family-sans-serif: $npl-font-body;
+$headings-font-family: $npl-font-display;
+$headings-font-weight: 700;
+$headings-line-height: 1.1;
+$display-font-family: $npl-font-display;
+$display-font-weight: 800;
+
+$border-radius: $npl-radius;
+$border-radius-sm: $npl-radius-sm;
+$border-radius-lg: $npl-radius-lg;
+$box-shadow-sm: $npl-shadow-sm;
+$box-shadow: $npl-shadow;
+$box-shadow-lg: $npl-shadow-lg;
+
+$btn-font-weight: 600;
+$btn-padding-y: 0.6rem;
+$btn-padding-x: 1.25rem;
+$input-padding-y: 0.6rem;
+$input-focus-border-color: $npl-green-500;
+$input-btn-focus-color: rgba($npl-green-500, 0.25);
+$form-label-font-weight: 600;
+$card-border-color: rgba($npl-navy-900, 0.08);
+$enable-shadows: false;
+$enable-gradients: false;
+
+@import 'bootstrap/scss/bootstrap';
+@import 'base';
