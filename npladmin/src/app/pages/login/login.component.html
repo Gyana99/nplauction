@@ -1,7 +1,7 @@
 <main class="login-wrap">
   <section class="brand-side" aria-hidden="true">
     <img src="assets/img/npl-logo.png" alt="" width="334" height="320">
-    <h1>NPL 2026</h1>
+    <h1>NPL 6</h1>
     <p>Narendrapur Prativa League · Season 5<br>Organiser &amp; team portal</p>
   </section>
 
@@ -37,7 +37,7 @@
       </div>
       <div class="mb-4">
         <label class="form-label" for="code">Security code</label>
-        <div class="d-flex gap-2 align-items-stretch">
+        <div class="captcha-row">
           <span class="captcha" aria-label="Security code">{{ captcha() }}</span>
           <button type="button" class="btn btn-outline-secondary" (click)="newCaptcha()" aria-label="New security code"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
           <input id="code" class="form-control text-uppercase" formControlName="code" autocomplete="off" maxlength="6"

@@ -4,6 +4,8 @@
  */
 export const SITE = {
   shortName: 'NPL',
+  /** Brand shown in the header, footer, page titles and badges. */
+  brand: 'NPL 6',
   name: 'Narendrapur Prativa League',
   season: 'Season 5',
   year: 2026,
@@ -20,9 +22,14 @@ export const SITE = {
     /** Minimum player age on the day of registration. */
     minAge: 15,
     maxAge: 60,
-    /** Maximum photo size in MB. The server checks this too. */
-    maxPhotoMb: 5,
-    photoTypes: ['image/jpeg', 'image/jpg', 'image/png'],
+    /** Largest photo a player may pick (before cropping and compression). */
+    maxPhotoMb: 10,
+    photoTypes: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
+    /** The cropped photo is saved as a square JPEG of this size, compressed to stay under uploadMaxKb. */
+    photoOutputPx: 600,
+    uploadMaxKb: 900,
+    /** Season whose records a returning player can look up (heading of the Previous Performance section). */
+    previousSeasonLabel: 'NPL 2026',
   },
 
   /** Key dates shown on the home page. TODO: replace with real dates. */

@@ -2,7 +2,7 @@ import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
 export const MOBILE_PATTERN = /^[6-9]\d{9}$/;
 export const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
-export const BEST_BOWLING_PATTERN = /^\d{1,2}\s*\/\s*\d{1,3}$/;
+
 
 /** Whole years between the date of birth and today. Returns null for an invalid date. */
 export function ageFromDob(dob: string | null | undefined, today = new Date()): number | null {

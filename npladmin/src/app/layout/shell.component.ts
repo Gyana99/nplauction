@@ -25,10 +25,20 @@ export class ShellComponent {
       { label: 'Dashboard', path: '/dashboard', icon: 'bi-speedometer2' },
       { label: 'Players', path: '/players', icon: 'bi-people' },
     ] },
-    { title: 'Organiser', items: [
-      { label: 'Auction', path: '/auction', icon: 'bi-hammer', roles: ['1'] },
+    { title: 'Auction', items: [
+      { label: 'Auction', path: '/auction', icon: 'bi-hammer', roles: ['1', '4'] },
       { label: 'Teams & purses', path: '/teams', icon: 'bi-shield', roles: ['1'] },
-      { label: 'Fixtures', path: '/fixtures', icon: 'bi-calendar-event', roles: ['1'] },
+    ] },
+    { title: 'Matches & scoring', items: [
+      { label: 'Matches', path: '/matches', icon: 'bi-broadcast' },
+      { label: 'Fixtures', path: '/fixtures', icon: 'bi-calendar-event', roles: ['1', '5'] },
+      { label: 'Tournaments', path: '/tournaments', icon: 'bi-trophy' },
+      { label: 'Points table', path: '/points-table', icon: 'bi-table' },
+      { label: 'Stats & reports', path: '/stats', icon: 'bi-bar-chart' },
+      { label: 'Scoring rules', path: '/rules', icon: 'bi-journal-text', roles: ['1', '3', '5'] },
+    ] },
+    { title: 'Organiser', items: [
+      { label: 'Staff & roles', path: '/staff', icon: 'bi-person-badge', roles: ['1'] },
       { label: 'Settings', path: '/settings', icon: 'bi-sliders', roles: ['1'] },
     ] },
     { title: 'My team', items: [

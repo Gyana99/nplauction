@@ -2,7 +2,6 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { LeagueService } from '../../core/services/league.service';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
@@ -24,7 +23,7 @@ import { FixtureCardComponent } from '../../shared/components/fixture-card.compo
           <app-empty-state icon="bi-calendar-event" title="Fixtures will be announced after the auction"
             message="Once squads are final, the full schedule with dates, venues and match numbers will appear here.">
             <div class="d-flex flex-wrap justify-content-center gap-2">
-              <a class="btn btn-primary" routerLink="/results">See results</a>
+              <a class="btn btn-primary" routerLink="/live" [queryParams]="{ tab: 'results' }">See results</a>
               <a class="btn btn-outline-primary" routerLink="/auction">Follow the auction</a>
             </div>
           </app-empty-state>
@@ -44,7 +43,6 @@ import { FixtureCardComponent } from '../../shared/components/fixture-card.compo
 })
 export class FixturesComponent {
   private readonly league = inject(LeagueService);
-  protected readonly runCountUrl = environment.runCountUrl;
   protected readonly fixtures = toSignal(this.league.fixtures().pipe(catchError(() => of(null))));
   protected readonly live = computed(() => (this.fixtures() ?? []).filter((f) => f.status === 'live'));
   protected readonly scheduled = computed(() => (this.fixtures() ?? []).filter((f) => f.status === 'scheduled'));

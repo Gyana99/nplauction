@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 export interface StaffUser {
   id: number;
   userId: string;
-  rollid: number | string; // 1 organiser, 2 team owner, 0 viewer
+  rollid: number | string; // 0 viewer, 1 organiser, 2 team owner, 3 scorer, 4 auction manager, 5 tournament manager
   team_id?: number;
 }
 
@@ -16,8 +16,18 @@ export interface LoginResponse {
   data?: StaffUser;
 }
 
-export type StaffRole = '1' | '2' | '0';
-export const ROLE_LABEL: Record<StaffRole, string> = { '1': 'Organiser', '2': 'Team owner', '0': 'Viewer' };
+export type StaffRole = '0' | '1' | '2' | '3' | '4' | '5';
+export const ROLE_LABEL: Record<StaffRole, string> = {
+  '0': 'Viewer', '1': 'Organiser', '2': 'Team owner', '3': 'Scorer', '4': 'Auction manager', '5': 'Tournament manager',
+};
+
+/** Roles allowed to do things; the API enforces the same lists. */
+export const CAN = {
+  score: ['1', '3', '5'] as StaffRole[],
+  auction: ['1', '4'] as StaffRole[],
+  fixtures: ['1', '5'] as StaffRole[],
+  organise: ['1'] as StaffRole[],
+};
 
 const KEY = 'npl_admin_session';
 const LEGACY_KEYS = ['id', 'username', 'roll', 'npl_admin_token', 'npl_admin_exp'];
@@ -37,6 +47,9 @@ export class AuthService {
   readonly role = computed<StaffRole | ''>(() => (this.session() ? (String(this.session()!.user.rollid) as StaffRole) : ''));
   readonly isOrganiser = computed(() => this.role() === '1');
   readonly isOwner = computed(() => this.role() === '2');
+
+  /** True when the current role is in the list (see CAN). */
+  can(roles: StaffRole[]): boolean { const r = this.role(); return !!r && roles.includes(r); }
 
   saveSession(res: LoginResponse): void {
     if (!res.token || !res.data) return;

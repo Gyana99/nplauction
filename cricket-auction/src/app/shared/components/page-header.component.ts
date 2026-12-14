@@ -27,7 +27,7 @@ import { RouterLink } from '@angular/router';
 export class PageHeaderComponent {
   readonly title = input.required<string>();
   readonly subtitle = input<string>('');
-  readonly eyebrow = input<string>('NPL 2026');
+  readonly eyebrow = input<string>('NPL 6');
   readonly crumb = input<string>('');
   readonly parent = input<{ label: string; path: string } | null>(null);
 }

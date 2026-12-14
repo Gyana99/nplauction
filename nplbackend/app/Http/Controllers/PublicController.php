@@ -31,7 +31,8 @@ class PublicController extends Controller
             $q->where('name', 'like', '%' . addcslashes($s, '%_\\') . '%');
         }
         if ($t = $request->query('type')) {
-            $q->where('type_of_player', $t);
+            // Older records may still use the previous label for wicketkeepers.
+            $q->whereIn('type_of_player', $t === 'Wicketkeeper-Batsman' ? ['Wicketkeeper-Batsman', 'Wicket Keeper'] : [$t]);
         }
         if (is_numeric($request->query('age_min'))) {
             $q->where('age', '>=', (int) $request->query('age_min'));

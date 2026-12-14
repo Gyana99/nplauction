@@ -1,0 +1,105 @@
+// Live scoring pieces (ported from Run Count, restyled with NPL tokens):
+// scoreboard, ball chips, segmented buttons and the thumb-reach scoring pad.
+
+// ---------- Segmented buttons ----------
+.seg {
+  display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.25rem; border-radius: $npl-radius;
+  background: rgba($npl-navy-700, 0.07); border: 1px solid var(--bs-border-color-translucent);
+  > button, > a {
+    flex: 1 1 auto; min-height: 40px; border: 0; border-radius: $npl-radius-sm; background: transparent; color: inherit;
+    font-weight: 600; padding: 0.35rem 0.75rem; text-decoration: none; text-align: center;
+    &.on, &.active { background: $npl-navy-800; color: #fff; }
+    &:disabled { opacity: 0.5; }
+  }
+}
+[data-bs-theme='dark'] .seg > button.on, [data-bs-theme='dark'] .seg > a.active { background: $npl-orange-500; }
+
+// ---------- Ball chips ----------
+.over-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.over-no { font-family: $npl-font-display; font-weight: 800; font-size: 1.15rem; text-transform: uppercase; }
+.balls { display: flex; flex-wrap: wrap; gap: 0.45rem; list-style: none; margin: 0; padding: 0; }
+.ball {
+  display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 0.4rem; border-radius: 999px;
+  border: 2px solid var(--npl-muted); font-family: $npl-font-display; font-weight: 800; font-size: 0.95rem;
+  &.run { background: $npl-navy-800; border-color: $npl-navy-800; color: #fff; }
+  &.four { background: $npl-green-500; border-color: $npl-green-500; color: #fff; }
+  &.six { background: $npl-gold-500; border-color: $npl-gold-500; color: $npl-navy-950; }
+  &.wicket { background: $danger; border-color: $danger; color: #fff; }
+  &.extra { border-style: dashed; border-color: $npl-orange-500; color: $npl-orange-600; }
+  &.empty { border-style: dashed; opacity: 0.45; }
+}
+
+// ---------- Scoreboard ----------
+.scoreboard {
+  background: linear-gradient(135deg, $npl-navy-900, $npl-navy-700); color: #fff; border-radius: $npl-radius-lg;
+  padding: 1.1rem 1.25rem 1rem; box-shadow: $npl-shadow;
+  &.freehit { box-shadow: inset 0 0 0 3px $npl-gold-500, $npl-shadow; }
+  .sb-head { display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; align-items: baseline; color: #b9c6da; font-size: 0.85rem;
+    h2 { color: #fff; font-size: 1.2rem; margin: 0; } }
+  .sb-face { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.5rem 1.5rem; margin-top: 0.6rem; }
+  .sb-team { font-family: $npl-font-display; font-weight: 800; font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
+  .sb-inn { color: $npl-gold-500; font-weight: 600; font-size: 0.85rem; }
+  .sb-score { font-family: $npl-font-display; font-weight: 800; font-size: clamp(2.6rem, 9vw, 3.6rem); line-height: 1; letter-spacing: 0.02em; }
+  .sb-overs { font-size: 0.95rem; color: #d5deeb; strong { color: #fff; font-size: 1.25rem; } }
+  .sb-figs { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0.75rem 0 0; padding: 0;
+    div { min-width: 70px; }
+    dt { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #9fb0c9; font-weight: 600; }
+    dd { margin: 0; font-family: $npl-font-display; font-weight: 800; font-size: 1.25rem; small { font-family: $npl-font-body; font-weight: 500; font-size: 0.75rem; color: #b9c6da; } } }
+  .sb-notes { list-style: none; padding: 0; margin: 0.6rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem;
+    li { font-size: 0.75rem; background: rgba(255, 255, 255, 0.1); border-radius: 999px; padding: 0.2rem 0.6rem; }
+    li.hot { background: $npl-gold-500; color: $npl-navy-950; font-weight: 700; } }
+  .sb-toss { margin: 0.6rem 0 0; font-size: 0.8rem; color: #b9c6da; }
+  .ball { border-color: #cdd7e6; color: #e8eef7;
+    &.run { background: #fff; border-color: #fff; color: $npl-navy-900; }
+    &.extra { border-color: $npl-gold-500; color: $npl-gold-500; }
+    &.empty { border-color: #5a6f8f; } }
+  .over-no { color: #fff; }
+}
+
+// ---------- Result banner ----------
+.result-banner { border-left: 4px solid $npl-green-500; background: var(--npl-green-soft); border-radius: $npl-radius; padding: 0.85rem 1rem; font-weight: 700; }
+
+// ---------- Scoring pad (pinned to the bottom on phones) ----------
+.score-pad {
+  position: sticky; bottom: 0; z-index: 20; background: $npl-navy-900; color: #fff;
+  border-radius: $npl-radius-lg $npl-radius-lg 0 0; padding: 0.75rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+  box-shadow: 0 -10px 24px rgba(7, 18, 38, 0.28);
+  .seg { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.12); margin-bottom: 0.5rem;
+    > button { color: #d3dde9; &.on { background: #fff; color: $npl-navy-900; } } }
+  .pad-hint { font-size: 0.8rem; color: #b0bfd3; margin: 0.15rem 0.15rem 0.5rem; }
+  .form-label { color: #b0bfd3; }
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+  .key {
+    min-height: 56px; border: 0; border-radius: $npl-radius; background: $npl-navy-700; color: #fff;
+    font-family: $npl-font-display; font-weight: 800; font-size: 1.9rem; line-height: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.3rem;
+    small { font-family: $npl-font-body; font-size: 0.65rem; font-weight: 500; opacity: 0.85; margin-top: 0.15rem; }
+    &:hover:not(:disabled) { filter: brightness(1.12); }
+    &:active { transform: translateY(1px); }
+    &:disabled { opacity: 0.45; }
+    &.four { background: $npl-green-500; }
+    &.six { background: $npl-gold-500; color: $npl-navy-950; }
+    &.wk { grid-column: 1 / -1; background: $danger; font-size: 1.35rem; min-height: 50px;
+      &.on { background: #fff; color: $danger; } }
+  }
+}
+@media (min-width: 992px) { .score-pad { position: static; border-radius: $npl-radius-lg; } }
+// Phones: the pad column stacks under the board; a sticky element cannot leave its parent, so let the
+// column's children join the row (the row then is the sticky container and the pad stays at the bottom).
+@media (max-width: 991.98px) {
+  .pad-col { display: contents; }
+  .pad-col > * { flex: 0 0 calc(100% - var(--bs-gutter-x)); max-width: calc(100% - var(--bs-gutter-x));
+    margin-inline: calc(var(--bs-gutter-x) * 0.5); margin-top: var(--bs-gutter-y); }
+}
+@media (max-height: 760px) { .score-pad .pad-hint { display: none; } .score-pad .key { min-height: 48px; font-size: 1.6rem; } }
+
+// ---------- Small scorecard tables ----------
+.table-score { margin: 0; font-size: 0.9rem;
+  th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--npl-muted); font-weight: 600; white-space: nowrap; }
+  td, th { padding: 0.45rem 0.6rem; }
+  td.num, th.num { text-align: end; font-variant-numeric: tabular-nums; }
+  tr.on-strike td:first-child { font-weight: 700; }
+  tr.on-strike td:first-child::after { content: ' *'; color: $npl-orange-500; }
+}
+.form-dot { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; font-size: 0.7rem; font-weight: 700; color: #fff; margin-right: 0.15rem;
+  &.W { background: $npl-green-500; } &.L { background: $danger; } &.T { background: $npl-gold-500; color: $npl-navy-950; } &.N { background: $npl-muted; } }

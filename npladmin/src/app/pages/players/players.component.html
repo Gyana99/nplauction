@@ -35,7 +35,7 @@
   <div class="table-responsive">
     <table class="table table-npl">
       <thead>
-        <tr><th scope="col">Player</th><th scope="col">Type</th><th scope="col">Age</th><th scope="col">Mobile</th><th scope="col">Status</th><th scope="col" class="text-end">Price</th><th scope="col" class="text-end">Actions</th></tr>
+        <tr><th scope="col">Player</th><th scope="col" class="d-none d-sm-table-cell">Type</th><th scope="col" class="d-none d-md-table-cell">Age</th><th scope="col" class="d-none d-md-table-cell">Mobile</th><th scope="col">Status</th><th scope="col" class="text-end d-none d-sm-table-cell">Price</th><th scope="col" class="text-end">Actions</th></tr>
       </thead>
       <tbody>
         @if (players() === null) {
@@ -47,17 +47,17 @@
               <td>
                 <button type="button" class="btn btn-link p-0 text-start text-body text-decoration-none d-flex align-items-center gap-2" (click)="viewing.set(p)">
                   <app-avatar [src]="photo(p)" [name]="p.name" />
-                  <span><strong class="d-block">{{ p.name }}</strong><span class="small text-muted-npl">{{ p.registration_no || '—' }}</span></span>
+                  <span><strong class="d-block">{{ p.name }}</strong><span class="small text-muted-npl">{{ p.registration_no || '—' }}</span><span class="d-block d-md-none small text-muted-npl"><span class="d-sm-none">{{ p.type_of_player }} · </span>Age {{ p.age }} · {{ p.mobile_no }}</span></span>
                 </button>
               </td>
-              <td>{{ p.type_of_player }}</td>
-              <td>{{ p.age }}</td>
-              <td class="text-nowrap">{{ p.mobile_no }}</td>
+              <td class="d-none d-sm-table-cell">{{ p.type_of_player }}</td>
+              <td class="d-none d-md-table-cell">{{ p.age }}</td>
+              <td class="text-nowrap d-none d-md-table-cell">{{ p.mobile_no }}</td>
               <td>
                 <span class="badge-soft {{ s }}">{{ label[s] }}</span>
                 @if (s === 'sold') { <div class="small text-muted-npl">{{ teamName().get(+p.team) }}</div> }
               </td>
-              <td class="text-end text-nowrap">{{ s === 'sold' ? (p.occupied_price | number) : (p.base_price | number) }} <span class="small text-muted-npl">{{ s === 'sold' ? 'sold' : 'base' }}</span></td>
+              <td class="text-end text-nowrap d-none d-sm-table-cell">{{ s === 'sold' ? (p.occupied_price | number) : (p.base_price | number) }} <span class="small text-muted-npl">{{ s === 'sold' ? 'sold' : 'base' }}</span></td>
               <td class="text-end text-nowrap">
                 @if (auth.isOrganiser()) {
                   @if (s === 'pending' || s === 'rejected') {

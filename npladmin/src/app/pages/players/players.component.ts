@@ -28,7 +28,14 @@ export class PlayersComponent {
   /** ?tab= query param (bound by withComponentInputBinding). */
   readonly tab = input<string>('pending');
 
-  protected readonly types = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket Keeper'];
+  protected readonly types = ['Batsman', 'Bowler', 'All-Rounder', 'Wicketkeeper-Batsman'];
+  /** Older records may use previous labels; treat them as the current ones. */
+  protected static normType(t: string | null | undefined): string {
+    const v = (t ?? '').trim();
+    if (v === 'Wicket Keeper') return 'Wicketkeeper-Batsman';
+    if (v.toLowerCase() === 'all-rounder') return 'All-Rounder';
+    return v;
+  }
   protected readonly label = STATE_LABEL;
   protected readonly stateOf = playerState;
   protected readonly tabs: { key: Tab; label: string }[] = [
@@ -53,7 +60,7 @@ export class PlayersComponent {
     const q = this.search().trim().toLowerCase();
     return (this.players() ?? []).filter((p) =>
       (this.activeTab() === 'all' || playerState(p) === this.activeTab()) &&
-      (!this.type() || p.type_of_player === this.type()) &&
+      (!this.type() || PlayersComponent.normType(p.type_of_player) === this.type()) &&
       (!q || p.name?.toLowerCase().includes(q) || (p.registration_no ?? '').toLowerCase().includes(q) || (p.mobile_no ?? '').includes(q)));
   });
   protected readonly teamName = computed(() => new Map(this.teams().map((t) => [t.id, t.team_name])));
@@ -116,7 +123,7 @@ export class PlayersComponent {
   openEdit(p: Player): void {
     this.editing.set(p);
     this.editPhoto.set(null);
-    this.editForm.reset({ name: p.name, mobile_no: p.mobile_no ?? '', age: Number(p.age), type_of_player: p.type_of_player, base_price: Number(p.base_price) });
+    this.editForm.reset({ name: p.name, mobile_no: p.mobile_no ?? '', age: Number(p.age), type_of_player: PlayersComponent.normType(p.type_of_player), base_price: Number(p.base_price) });
   }
 
   onEditPhoto(ev: Event): void {

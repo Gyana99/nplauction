@@ -22,6 +22,10 @@ class Settings
         'squad_min' => '11',
         'squad_max' => '15',
         'default_base_price' => '50',
+        // Scoring (Run Count integration)
+        'default_overs' => '20',
+        'default_players_per_side' => '11',
+        'scorer_friendlies' => '1',
     ];
 
     private static ?array $cache = null;

@@ -55,6 +55,8 @@ export interface Team {
 
 export interface Fixture {
   id: number;
+  tournament_id?: number | null;
+  scorer_admin_id?: number | null;
   match_no: number;
   stage: string;
   team_a_id: number;
@@ -66,6 +68,7 @@ export interface Fixture {
   status: 'scheduled' | 'live' | 'completed' | 'abandoned';
   result_text: string | null;
   winner_team_id: number | null;
+  /** Public id of the scored match (score_matches.public_id), set when live scoring starts. */
   runcount_match_id: string | null;
 }
 
@@ -103,3 +106,113 @@ export function playerState(p: Player): PlayerState {
 export const STATE_LABEL: Record<PlayerState, string> = {
   pending: 'Pending', rejected: 'Rejected', sold: 'Sold', unsold: 'Unsold', pool: 'In pool',
 };
+
+/* ---------------- Tournaments, scoring, statistics (Run Count integration) ---------------- */
+
+export interface Tournament {
+  id: number;
+  name: string;
+  season_year: number;
+  format: 'T20' | 'ODI' | 'TEST' | 'CUSTOM';
+  overs_per_innings: number | null;
+  players_per_side: number;
+  points_win: number;
+  points_tie: number;
+  points_nr: number;
+  points_loss: number;
+  status: 'upcoming' | 'active' | 'completed';
+  start_date: string | null;
+  end_date: string | null;
+  fixtures?: number;
+  completed?: number;
+  live?: number;
+}
+
+export interface StandingRow {
+  position: number;
+  team_id: number;
+  team_name: string;
+  short_name: string;
+  logo: string | null;
+  played: number;
+  won: number;
+  lost: number;
+  tied: number;
+  no_result: number;
+  points: number;
+  nrr: number;
+  runs_for: number;
+  overs_for: string;
+  runs_against: number;
+  overs_against: string;
+  form: ('W' | 'L' | 'T' | 'N')[];
+}
+
+export interface PlayerStats {
+  player_id: number;
+  registration_no: string | null;
+  name: string;
+  photo: string | null;
+  role: string | null;
+  team_id: number;
+  team_name: string | null;
+  team_short: string | null;
+  matches: number;
+  batting: { innings: number; runs: number; balls: number; not_outs: number; highest: string; average: number | null;
+    strike_rate: number | null; fours: number; sixes: number; fifties: number; hundreds: number; ducks: number };
+  bowling: { balls: number; overs: string; runs: number; wickets: number; maidens: number; best: string; average: number | null;
+    economy: number | null; strike_rate: number | null; three_fers: number };
+}
+
+export interface TeamStats {
+  team_id: number;
+  team_name: string;
+  short_name: string;
+  logo: string | null;
+  played: number;
+  won: number;
+  lost: number;
+  tied: number;
+  no_result: number;
+  points: number;
+  nrr: number;
+  win_pct: number | null;
+  runs: number;
+  wickets_lost: number;
+  run_rate: number | null;
+  highest: number | null;
+  lowest: number | null;
+  wickets_taken: number;
+  runs_conceded: number;
+  extras_bowled: number;
+  fours: number;
+  sixes: number;
+}
+
+export interface StaffAccount {
+  id: number;
+  userId: string;
+  rollid: number;
+  team_id: number;
+  team_name: string | null;
+}
+
+export interface SquadPlayer {
+  id: number;
+  registration_no: string | null;
+  name: string;
+  photo: string | null;
+  type_of_player: string;
+  batting_style: string | null;
+  bowling_style: string | null;
+  player_roll: string | null;
+}
+
+export interface FixtureSetup {
+  fixture: Fixture & { tournament_name: string | null };
+  teams: { team: Pick<Team, 'id' | 'team_name' | 'short_name' | 'logo'>; squad: SquadPlayer[]; saved_xi: number[] }[];
+  defaults: { format: Tournament['format']; overs: number; players_per_side: number };
+  match: unknown | null;
+  can_start: boolean;
+  start_error: string | null;
+}

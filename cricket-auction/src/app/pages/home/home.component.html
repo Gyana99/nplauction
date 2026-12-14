@@ -1,7 +1,7 @@
 <!-- Hero -->
 <section class="hero" [class.has-photo]="!!site.heroImage" [style.background-image]="site.heroImage ? 'url(' + site.heroImage + ')' : null">
   <div class="container position-relative">
-    <div class="row align-items-center g-5">
+    <div class="row align-items-center g-4 g-lg-5">
       <div class="col-lg-7 fade-up">
         <span class="eyebrow">{{ site.season }} · {{ site.year }}</span>
         <h1 class="hero-title">{{ site.name }}</h1>
@@ -93,7 +93,7 @@
 <!-- Key dates + live scores -->
 <section class="section">
   <div class="container">
-    <div class="row g-5">
+    <div class="row g-4 g-lg-5">
       <div class="col-lg-7">
         <div class="section-title">
           <span class="eyebrow">Season calendar</span>
@@ -112,14 +112,11 @@
         <div class="live-card">
           <span class="eyebrow">Match centre</span>
           <h2 class="h3 mt-2">Live scores & scorecards</h2>
-          <p class="text-white-50">Ball-by-ball scoring for every NPL match is powered by our Run Count scoring app.</p>
+          <p class="text-white-50">Every NPL match is scored ball by ball by our official scorers. Follow live scores, scorecards and the points table here.</p>
           <div class="d-flex flex-wrap gap-2">
             <a class="btn btn-accent btn-icon" routerLink="/fixtures"><i class="bi bi-calendar-event" aria-hidden="true"></i> Fixtures</a>
-            @if (runCountUrl) {
-              <a class="btn btn-outline-light btn-icon" [href]="runCountUrl" target="_blank" rel="noopener">
-                <i class="bi bi-broadcast" aria-hidden="true"></i> Live scores <span class="visually-hidden">(opens in a new tab)</span>
-              </a>
-            }
+            <a class="btn btn-outline-light btn-icon" routerLink="/live"><i class="bi bi-broadcast" aria-hidden="true"></i> Live scores</a>
+            <a class="btn btn-outline-light btn-icon" routerLink="/live" [queryParams]="{ tab: 'points-table' }"><i class="bi bi-table" aria-hidden="true"></i> Points table</a>
           </div>
         </div>
       </div>
@@ -145,7 +142,7 @@
 <section class="section cta-band">
   <div class="container text-center">
     <h2 class="display-6">Think you've got what it takes?</h2>
-    <p class="lead text-white-50 mx-auto" style="max-width: 36rem">Register for {{ site.shortName }} {{ site.year }} and put your name in front of every franchise owner.</p>
+    <p class="lead text-white-50 mx-auto" style="max-width: 36rem">Register for {{ site.brand }} and put your name in front of every franchise owner.</p>
     <a class="btn btn-accent btn-lg btn-icon mt-2" routerLink="/register"><i class="bi bi-pencil-square" aria-hidden="true"></i> Start registration</a>
   </div>
 </section>

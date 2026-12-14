@@ -15,7 +15,7 @@ import { environment } from '../../environments/environment';
             <div class="d-flex align-items-center gap-3 mb-3">
               <img src="assets/img/npl-logo-sm.png" alt="" width="64" height="61">
               <div>
-                <div class="footer-brand">{{ site.shortName }} {{ site.year }}</div>
+                <div class="footer-brand">{{ site.brand }}</div>
                 <div class="small text-white-50">{{ site.name }} · {{ site.season }}</div>
               </div>
             </div>
@@ -28,14 +28,16 @@ import { environment } from '../../environments/environment';
               <li><a routerLink="/teams">Teams</a></li>
               <li><a routerLink="/auction">Auction</a></li>
               <li><a routerLink="/fixtures">Fixtures</a></li>
-              <li><a routerLink="/results">Results</a></li>
+              <li><a routerLink="/live">Live scores</a></li>
+              <li><a routerLink="/live" [queryParams]="{ tab: 'results' }">Results</a></li>
+              <li><a routerLink="/live" [queryParams]="{ tab: 'points-table' }">Points table</a></li>
             </ul>
           </div>
           <div class="col-6 col-lg-2">
             <h2 class="footer-title">Players</h2>
             <ul class="list-unstyled">
               <li><a routerLink="/register">Player Registration</a></li>
-              <li><a routerLink="/players">Registered Players</a></li>
+              <li><a routerLink="/players">All Players</a></li>
               <li><a routerLink="/login">Player Login</a></li>
               <li><a routerLink="/contact">Contact</a></li>
             </ul>

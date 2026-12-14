@@ -1,10 +1,10 @@
-<app-page-header title="My Registration" [eyebrow]="auth.player()?.registrationNo ?? 'NPL 2026'"
+<app-page-header title="My Registration" [eyebrow]="auth.player()?.registrationNo ?? 'NPL 6'"
   subtitle="Your registration status, profile and account." />
 
 <section class="section-sm section-surface">
   <div class="container">
     @if (profile() === undefined) {
-      <div class="row g-4"><div class="col-lg-4"><div class="skeleton" style="height: 360px"></div></div><div class="col-lg-8"><div class="skeleton" style="height: 360px"></div></div></div>
+      <div class="row g-3 g-md-4"><div class="col-12 col-lg-4"><div class="skeleton skel-id"></div></div><div class="col-12 col-lg-8"><div class="skeleton" style="height: 360px"></div></div></div>
     } @else if (profile() === null) {
       <div class="empty-state">
         <i class="bi bi-wifi-off" aria-hidden="true"></i>
@@ -14,15 +14,15 @@
       </div>
     } @else {
       @let p = profile()!;
-      <div class="row g-4">
+      <div class="row g-3 g-md-4 align-items-start">
         <!-- Identity -->
-        <div class="col-lg-4">
-          <div class="npl-card p-3">
-            <app-player-avatar [src]="photoUrl()" [name]="p.name" fontSize="4rem" />
-            <div class="p-2 pt-3">
+        <div class="col-12 col-lg-4">
+          <div class="npl-card identity">
+            <div class="identity-photo"><app-player-avatar [src]="photoUrl()" [name]="p.name" fontSize="2.5rem" /></div>
+            <div class="identity-body">
               <span class="badge rounded-pill {{ statusBadge().cls }}"><i class="bi {{ statusBadge().icon }}" aria-hidden="true"></i> {{ statusBadge().text }}</span>
-              <h2 class="h3 mt-2 mb-0" style="text-transform: none">{{ p.name }}</h2>
-              <p class="text-muted-npl mb-3">Player ID <strong class="text-body">{{ p.registration_no }}</strong></p>
+              <h2 class="identity-name">{{ p.name }}</h2>
+              <p class="text-muted-npl mb-2 mb-lg-3">Player ID <strong class="text-body text-nowrap">{{ p.registration_no }}</strong></p>
               <button type="button" class="btn btn-outline-secondary btn-sm btn-icon" (click)="auth.logout()">
                 <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Log out
               </button>
@@ -30,9 +30,9 @@
           </div>
         </div>
 
-        <div class="col-lg-8">
+        <div class="col-12 col-lg-8 d-grid gap-3 gap-md-4">
           <!-- Status timeline -->
-          <div class="npl-card p-4 mb-4">
+          <div class="npl-card card-pad">
             <h2 class="h5 mb-3">Registration status</h2>
             <ol class="status-steps list-unstyled mb-0">
               @for (s of steps(); track s.label) {
@@ -40,9 +40,9 @@
                   <span class="dot" aria-hidden="true">
                     <i class="bi" [class.bi-check-lg]="s.done && !s.bad" [class.bi-x-lg]="s.bad" [class.bi-circle]="!s.done"></i>
                   </span>
-                  <div>
+                  <div class="min-w-0">
                     <strong>{{ s.label }}</strong>
-                    @if (s.note) { <span class="d-block small text-muted-npl">{{ s.label === 'Registered' ? (s.note | date: 'd MMM y, h:mm a') : s.note }}</span> }
+                    @if (s.note) { <span class="d-block small text-muted-npl text-break">{{ s.label === 'Registered' ? (s.note | date: 'd MMM y, h:mm a') : s.note }}</span> }
                   </div>
                 </li>
               }
@@ -50,37 +50,42 @@
           </div>
 
           <!-- Profile -->
-          <div class="npl-card p-4 mb-4">
-            <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="npl-card card-pad">
+            <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-1 mb-3">
               <h2 class="h5 mb-0">My details</h2>
               <span class="small text-muted-npl">Need a change? Contact the organisers.</span>
             </div>
-            <dl class="row mb-0 small">
-              <dt class="col-sm-4 text-muted-npl fw-normal">Player type</dt><dd class="col-sm-8">{{ p.type_of_player }}</dd>
-              <dt class="col-sm-4 text-muted-npl fw-normal">Batting / bowling</dt><dd class="col-sm-8">{{ p.batting_style ?? '—' }} · {{ p.bowling_style ?? '—' }}</dd>
-              <dt class="col-sm-4 text-muted-npl fw-normal">Date of birth</dt><dd class="col-sm-8">{{ p.dob ? (p.dob | date: 'd MMM y') : '—' }} (age {{ p.age }})</dd>
-              <dt class="col-sm-4 text-muted-npl fw-normal">Mobile / WhatsApp</dt><dd class="col-sm-8">{{ p.mobile_no }} · {{ p.whatsapp_no ?? '—' }}</dd>
-              <dt class="col-sm-4 text-muted-npl fw-normal">Email</dt><dd class="col-sm-8 text-break">{{ p.email ?? '—' }}</dd>
-              <dt class="col-sm-4 text-muted-npl fw-normal">Location</dt><dd class="col-sm-8">{{ p.district ?? '—' }}, {{ p.state ?? '—' }}</dd>
-              <dt class="col-sm-4 text-muted-npl fw-normal">Availability</dt><dd class="col-sm-8 mb-0">{{ p.availability ?? '—' }}</dd>
+            <dl class="details mb-0">
+              <div><dt>Player type</dt><dd>{{ p.type_of_player }}</dd></div>
+              @if (p.batting_style) { <div><dt>Batting style</dt><dd>{{ p.batting_style }}</dd></div> }
+              @if (p.bowling_style) { <div><dt>Bowling style</dt><dd>{{ p.bowling_style }}</dd></div> }
+              <div><dt>Date of birth</dt><dd>{{ p.dob ? (p.dob | date: 'd MMM y') : '—' }} (age {{ p.age }})</dd></div>
+              <div><dt>Mobile</dt><dd>{{ p.mobile_no }}</dd></div>
+              <div><dt>WhatsApp</dt><dd>{{ p.whatsapp_no ?? '—' }}</dd></div>
+              <div class="wide"><dt>Email</dt><dd class="text-break">{{ p.email ?? '—' }}</dd></div>
+              <div class="wide"><dt>Location</dt><dd>{{ p.district ?? '—' }}, {{ p.state ?? '—' }}</dd></div>
+              @if (p.previous_tournament) {
+                <div class="wide"><dt>{{ p.previous_tournament }}</dt><dd>{{ p.prev_runs ?? '—' }} runs · {{ p.prev_wickets ?? '—' }} wickets</dd></div>
+              }
+              @if (p.availability) { <div><dt>Availability</dt><dd>{{ p.availability }}</dd></div> }
             </dl>
           </div>
 
           <!-- Change password -->
-          <form class="npl-card p-4" [formGroup]="pwForm" (ngSubmit)="changePassword()" novalidate>
+          <form class="npl-card card-pad" [formGroup]="pwForm" (ngSubmit)="changePassword()" novalidate>
             <h2 class="h5 mb-3">Change password</h2>
             <div class="row g-3">
-              <div class="col-md-4">
+              <div class="col-12 col-xl-4">
                 <label class="form-label" for="cur">Current password</label>
                 <input id="cur" [type]="showPw() ? 'text' : 'password'" class="form-control" formControlName="current" autocomplete="current-password" [class.is-invalid]="bad('current')">
                 <div class="invalid-feedback">{{ pwForm.controls.current.hasError('server') ? 'Current password is incorrect.' : 'Enter your current password.' }}</div>
               </div>
-              <div class="col-md-4">
+              <div class="col-12 col-sm-6 col-xl-4">
                 <label class="form-label" for="npw">New password</label>
                 <input id="npw" [type]="showPw() ? 'text' : 'password'" class="form-control" formControlName="password" autocomplete="new-password" [class.is-invalid]="bad('password')">
                 <div class="invalid-feedback">At least 8 characters with letters and numbers.</div>
               </div>
-              <div class="col-md-4">
+              <div class="col-12 col-sm-6 col-xl-4">
                 <label class="form-label" for="cpw">Confirm new password</label>
                 <input id="cpw" [type]="showPw() ? 'text' : 'password'" class="form-control" formControlName="confirm" autocomplete="new-password"
                        [class.is-invalid]="bad('confirm') || (pwForm.hasError('mismatch') && pwForm.controls.confirm.touched)">
@@ -92,7 +97,7 @@
                 <input class="form-check-input" type="checkbox" id="showpw" [checked]="showPw()" (change)="showPw.set(!showPw())">
                 <label class="form-check-label small" for="showpw">Show passwords</label>
               </div>
-              <button type="submit" class="btn btn-primary" [disabled]="saving()">
+              <button type="submit" class="btn btn-primary pw-submit" [disabled]="saving()">
                 @if (saving()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> } Update password
               </button>
             </div>

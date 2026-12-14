@@ -2,7 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from 'src/environments/environment';
-import { ApiResult, BidLog, Fixture, Player, Settings, Team } from '../models/models';
+import { ApiResult, BidLog, Fixture, FixtureSetup, Player, PlayerStats, Settings, StaffAccount, StandingRow, Team, TeamStats, Tournament } from '../models/models';
+import { MatchListItem, MatchRecord, MatchState, MatchSummary } from '../../scoring/models';
 
 /**
  * Typed wrapper around the NPL API for the admin app.
@@ -76,4 +77,58 @@ export class AdminApiService {
     return this.post<ApiResult<{ player_id: number; order_no: number }[]>>('getPlayingXi').pipe(map((r) => r.data ?? []));
   }
   savePlayingXi(players: number[]) { return this.post('savePlayingXi', { players }); }
+  // ---------- Tournaments ----------
+  tournaments(): Observable<Tournament[]> {
+    return this.http.get<ApiResult<Tournament[]>>(`${this.api}tournaments`).pipe(map((r) => r.data ?? []));
+  }
+  saveTournament(body: Partial<Tournament>) { return this.post<ApiResult<Tournament>>('saveTournament', body); }
+
+  // ---------- Live scoring ----------
+  matches(filters: { tournament_id?: number | null; status?: 'live' | 'finished' | ''; mine?: boolean } = {}): Observable<MatchListItem[]> {
+    return this.http.get<ApiResult<MatchListItem[]>>(`${this.api}scoring/matches`, { params: this.params(filters) }).pipe(map((r) => r.data ?? []));
+  }
+  match(id: string): Observable<MatchRecord> {
+    return this.http.get<ApiResult<MatchRecord>>(`${this.api}scoring/matches/${encodeURIComponent(id)}`).pipe(map((r) => r.data as MatchRecord));
+  }
+  fixtureSetup(fixtureId: number): Observable<FixtureSetup> {
+    return this.http.get<ApiResult<FixtureSetup>>(`${this.api}scoring/fixtures/${fixtureId}/setup`).pipe(map((r) => r.data as FixtureSetup));
+  }
+  createMatch(state: MatchState, summary: MatchSummary, link?: { fixture_id: number; team_ids: [number, number] }) {
+    return this.post<ApiResult<{ id: string; version: number }>>('scoring/matches', { state, summary, ...(link ?? {}) });
+  }
+  saveMatch(id: string, version: number, state: MatchState, summary: MatchSummary) {
+    return this.http.put<ApiResult<{ version: number; updatedAt: string }>>(`${this.api}scoring/matches/${encodeURIComponent(id)}`, { version, state, summary });
+  }
+  deleteMatch(id: string) { return this.http.delete<ApiResult>(`${this.api}scoring/matches/${encodeURIComponent(id)}`); }
+
+  // ---------- Statistics ----------
+  pointsTable(tournamentId?: number | null): Observable<{ tournament_id: number | null; data: StandingRow[] }> {
+    return this.http.get<{ tournament_id: number | null; data: StandingRow[] }>(`${this.api}stats/points-table`, { params: this.params({ tournament_id: tournamentId }) });
+  }
+  playerStats(tournamentId?: number | null): Observable<PlayerStats[]> {
+    return this.http.get<ApiResult<PlayerStats[]>>(`${this.api}stats/players`, { params: this.params({ tournament_id: tournamentId }) }).pipe(map((r) => r.data ?? []));
+  }
+  teamStats(tournamentId?: number | null): Observable<TeamStats[]> {
+    return this.http.get<ApiResult<TeamStats[]>>(`${this.api}stats/teams`, { params: this.params({ tournament_id: tournamentId }) }).pipe(map((r) => r.data ?? []));
+  }
+
+  // ---------- Staff accounts ----------
+  staff(): Observable<StaffAccount[]> {
+    return this.post<ApiResult<StaffAccount[]>>('staff/list').pipe(map((r) => r.data ?? []));
+  }
+  scorers(): Observable<Pick<StaffAccount, 'id' | 'userId' | 'rollid'>[]> {
+    return this.post<ApiResult<StaffAccount[]>>('staff/scorers').pipe(map((r) => r.data ?? []));
+  }
+  saveStaff(body: { id?: number; userId: string; password?: string; rollid: number; team_id?: number }) { return this.post('staff/save', body); }
+  deleteStaff(id: number) { return this.post('staff/delete', { id }); }
+
+  /** Query params without empty values. */
+  private params(o: Record<string, unknown>): Record<string, string> {
+    const p: Record<string, string> = {};
+    for (const [k, v] of Object.entries(o)) {
+      if (v === null || v === undefined || v === '' || v === false) continue;
+      p[k] = v === true ? '1' : String(v);
+    }
+    return p;
+  }
 }

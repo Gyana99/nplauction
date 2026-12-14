@@ -74,6 +74,22 @@ h1, h2, h3, .h1, .h2, .h3 { text-transform: uppercase; letter-spacing: 0.01em; }
   .kpi-value { font-family: $npl-font-display; font-weight: 800; font-size: 1.9rem; line-height: 1; }
   .kpi-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--npl-muted); margin-top: 0.2rem; }
 }
+/* Phones: two KPI tiles per row need the icon above the number so labels fit. */
+@media (max-width: 575.98px) {
+  .kpi {
+    flex-direction: column; align-items: flex-start; gap: 0.6rem; padding: 0.9rem;
+    > span:last-child { min-width: 0; max-width: 100%; }
+    .kpi-icon { width: 2.4rem; height: 2.4rem; font-size: 1.1rem; }
+    .kpi-value { font-size: 1.6rem; }
+    .kpi-label { font-size: 0.68rem; letter-spacing: 0.05em; overflow-wrap: anywhere; }
+  }
+  /* Small action buttons in tables and panel headers: easier to tap. */
+  .table .btn-sm, .panel-head .btn-sm { min-height: 2.25rem; min-width: 2.25rem; }
+  .form-control-sm, .form-select-sm { min-height: 2.25rem; }
+}
+
+/* Lets text-truncate work inside flex rows (used across pages). */
+.min-w-0 { min-width: 0; }
 [data-bs-theme='dark'] .kpi .kpi-icon.navy { color: #9fb7e0; }
 
 // ---------- Avatars / badges ----------

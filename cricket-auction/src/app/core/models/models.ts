@@ -17,6 +17,7 @@ export interface PlayerRow {
   batting_style?: string | null;
   bowling_style?: string | null;
   previous_team?: string | null;
+  previous_tournament?: string | null;
   prev_runs?: number | null;
   prev_wickets?: number | null;
   prev_matches?: number | null;
@@ -62,6 +63,8 @@ export interface PublicPlayer {
   battingStyle: string | null;
   bowlingStyle: string | null;
   previousTeam: string | null;
+  /** Season the runs/wickets below are from (e.g. 'NPL 2026'); null when not given. */
+  previousTournament: string | null;
   matches: number | null;
   runs: number | null;
   wickets: number | null;
@@ -93,4 +96,48 @@ export interface ApiList<T> {
   status: boolean;
   message?: string;
   data: T[];
+}
+
+/* ---- Live scoring (GET /public/live, /public/live/{id}, /public/points-table) ---- */
+
+export interface LiveScoreLine { team: string; label: string; runs: number; wickets: number; overs: string; current: boolean }
+
+export interface LiveMatch {
+  id: string;
+  tournamentName: string | null;
+  fixtureId: number | null;
+  matchNo: number | null;
+  stage: string | null;
+  title: string;
+  venue: string;
+  matchDate: string;
+  format: string;
+  status: 'live' | 'finished';
+  result: string | null;
+  summary: { scores: LiveScoreLine[] };
+  updatedAt: string;
+  version: number;
+}
+
+export interface ScoreBatRow { player_id: number | null; name: string; runs: number; balls: number; fours: number; sixes: number; is_out: number; how_out: string }
+export interface ScoreBowlRow { player_id: number | null; name: string; overs: string; maidens: number; runs: number; wickets: number; wides: number; noballs: number }
+export interface ScoreInnings {
+  no: number; label: string; kind: string; battingSide: number; runs: number; wickets: number; overs: string; runRate: number;
+  target: number | null; oversLimit: number | null; closed: boolean; closeReason: string | null;
+  extras: { wides: number; noballs: number; byes: number; legbyes: number; penalty: number };
+  batting: ScoreBatRow[]; bowling: ScoreBowlRow[];
+}
+export interface LiveBall { extra: string | null; runs: number; boundary: boolean; wicket: boolean; legal: boolean }
+export interface LiveMatchDetail extends LiveMatch {
+  teams: [string, string];
+  toss: { winner: number; decision: 'bat' | 'bowl' };
+  current: { striker: string | null; nonStriker: string | null; bowler: string | null; thisOver: LiveBall[] } | null;
+  scorecard: ScoreInnings[];
+}
+
+export interface PublicTournament { id: number; name: string; season_year: number; status: string }
+export interface StandingRow {
+  position: number; team_id: number; team_name: string; short_name: string; logo: string | null;
+  played: number; won: number; lost: number; tied: number; no_result: number; points: number; nrr: number;
+  runs_for: number; overs_for: string; runs_against: number; overs_against: string; form: ('W' | 'L' | 'T' | 'N')[];
 }

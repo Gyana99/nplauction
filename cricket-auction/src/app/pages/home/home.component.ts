@@ -6,7 +6,6 @@ import { catchError, of } from 'rxjs';
 import { SITE } from '../../core/config/site-content';
 import { LeagueService } from '../../core/services/league.service';
 import { PlayerCardComponent } from '../../shared/components/player-card.component';
-import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-home',
@@ -18,7 +17,6 @@ import { environment } from '../../../environments/environment';
 export class HomeComponent {
   private readonly league = inject(LeagueService);
   protected readonly site = SITE;
-  protected readonly runCountUrl = environment.runCountUrl;
 
   protected readonly players = toSignal(this.league.approvedPlayers().pipe(catchError(() => of(null))), { initialValue: undefined });
   protected readonly teams = toSignal(this.league.teams().pipe(catchError(() => of(null))), { initialValue: undefined });

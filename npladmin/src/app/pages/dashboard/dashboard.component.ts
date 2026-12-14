@@ -2,7 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, forkJoin, map, of } from 'rxjs';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { AuthService } from '../../services/auth.service';
 import { ORGANISERS } from '../../core/config/organisers';
@@ -27,6 +27,9 @@ export class DashboardComponent {
       log: this.api.bidHistory(8).pipe(catchError(() => of([]))),
     }).pipe(catchError(() => of(null))),
   );
+
+  /** Live first, then the latest results (scoring integration). */
+  protected readonly matches = toSignal(this.api.matches().pipe(map((m) => m.slice(0, 6)), catchError(() => of([]))), { initialValue: [] });
 
   protected readonly loading = computed(() => this.data() === undefined);
   protected readonly failed = computed(() => this.data() === null);

@@ -53,7 +53,7 @@ import { PlayerAvatarComponent } from '../../shared/components/player-avatar.com
                   <div class="table-responsive">
                     <table class="table align-middle mb-0">
                       <caption class="visually-hidden">Players sold in the auction, highest price first</caption>
-                      <thead><tr><th scope="col">Player</th><th scope="col">Type</th><th scope="col">Team</th><th scope="col" class="text-end">Price</th></tr></thead>
+                      <thead><tr><th scope="col">Player</th><th scope="col" class="d-none d-sm-table-cell">Type</th><th scope="col">Team</th><th scope="col" class="text-end">Price</th></tr></thead>
                       <tbody>
                         @for (s of d.sold; track s.player.id) {
                           <tr>
@@ -63,7 +63,7 @@ import { PlayerAvatarComponent } from '../../shared/components/player-avatar.com
                                 <a [routerLink]="['/players', s.player.id]" class="fw-semibold text-decoration-none">{{ s.player.name }}</a>
                               </div>
                             </td>
-                            <td><span class="badge-role {{ roleClass(s.player.type) }}">{{ s.player.type }}</span></td>
+                            <td class="d-none d-sm-table-cell"><span class="badge-role {{ roleClass(s.player.type) }}">{{ s.player.type }}</span></td>
                             <td>{{ s.team }}</td>
                             <td class="text-end fw-bold">{{ s.player.soldPrice | number }}</td>
                           </tr>

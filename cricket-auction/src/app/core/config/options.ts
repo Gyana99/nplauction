@@ -1,35 +1,32 @@
 /** Fixed option lists used by the registration form and the player directory filters. */
 
-export const PLAYER_TYPES = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket Keeper'] as const;
+export const PLAYER_TYPES = ['Batsman', 'Bowler', 'All-Rounder', 'Wicketkeeper-Batsman'] as const;
+export type PlayerType = (typeof PLAYER_TYPES)[number];
 
-export const BATTING_STYLES = ['Right Handed', 'Left Handed'] as const;
+export const BATTING_STYLES = ['Right-Hand Bat', 'Left-Hand Bat'] as const;
 
 export const BOWLING_STYLES = [
-  'Right Arm Fast',
-  'Left Arm Fast',
-  'Right Arm Medium',
-  'Left Arm Medium',
-  'Right Arm Spin',
-  'Left Arm Spin',
-  'Not Applicable',
+  'Right-Arm Fast',
+  'Right-Arm Fast Medium',
+  'Right-Arm Medium Fast',
+  'Right-Arm Medium',
+  'Left-Arm Fast',
+  'Left-Arm Fast Medium',
+  'Left-Arm Medium Fast',
+  'Left-Arm Medium',
+  'Right-Arm Off Spin',
+  'Right-Arm Leg Spin',
+  'Left-Arm Orthodox Spin',
+  'Left-Arm Wrist Spin',
 ] as const;
+
+/** Which player types bat / bowl. The server applies the same rules. */
+export const BATTING_TYPES: readonly string[] = ['Batsman', 'All-Rounder', 'Wicketkeeper-Batsman'];
+export const BOWLING_TYPES: readonly string[] = ['Bowler', 'All-Rounder'];
+export const showsBatting = (type: string | null | undefined): boolean => BATTING_TYPES.includes(type ?? '');
+export const showsBowling = (type: string | null | undefined): boolean => BOWLING_TYPES.includes(type ?? '');
 
 export const GENDERS = ['Male', 'Female', 'Other'] as const;
-
-/** Defaults agreed with the user; easy to change. */
-export const PLAYER_CATEGORIES = ['Senior', 'U-19', 'Icon'] as const;
-export const AVAILABILITY = ['Full Season', 'Weekends Only', 'Partial'] as const;
-
-export const PLAYING_POSITIONS = [
-  'Opening Batter',
-  'Top Order',
-  'Middle Order',
-  'Finisher',
-  'Opening Bowler',
-  'Death Bowler',
-  'Spin Bowler',
-  'Wicket Keeper',
-] as const;
 
 export const AGE_FILTERS = [
   { label: 'All ages', min: 0, max: 200 },
@@ -47,7 +44,8 @@ export const INDIAN_STATES = [
   'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry',
 ] as const;
 
-/** CSS modifier for a player type badge, e.g. 'All-Rounder' -> 'all-rounder'. */
+/** CSS modifier for a player type badge, e.g. 'All-Rounder' -> 'all-rounder'. Older 'Wicket Keeper' rows share the wicketkeeper style. */
 export function roleClass(type: string | null | undefined): string {
-  return (type ?? '').toLowerCase().replace(/\s+/g, '-');
+  const t = (type ?? '').toLowerCase();
+  return t.startsWith('wicket') ? 'wicket-keeper' : t.replace(/\s+/g, '-');
 }

@@ -72,7 +72,7 @@ export class ContactComponent {
   protected readonly faq = [
     { q: 'Who can register?', a: `Any player aged ${SITE.registration.minAge} to ${SITE.registration.maxAge} can register. The committee reviews every application.` },
     { q: 'How do I know if I was approved?', a: 'Log in with your Player ID (or mobile number) and the password you set while registering to see your status.' },
-    { q: 'What photo should I upload?', a: `A clear, recent face photo in JPG or PNG, up to ${SITE.registration.maxPhotoMb} MB.` },
+    { q: 'What photo should I upload?', a: `A clear, recent face photo in JPG, PNG or WebP, up to ${SITE.registration.maxPhotoMb} MB. You can crop and straighten it on the form.` },
     { q: 'How does the auction work?', a: 'Approved players are put up one by one. Franchise owners bid from a fixed purse; the highest bid wins the player.' },
   ];
 }

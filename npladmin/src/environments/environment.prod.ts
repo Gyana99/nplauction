@@ -1,4 +1,4 @@
 export const environment = {
   production: true,
-  apiUrl: 'https://api.ugbnarendrapur.org.in/', // your live API url
+  apiUrl: 'https://api.gyanaranjanpati.store/public/', // your live API url
 };

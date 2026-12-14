@@ -28,11 +28,17 @@ class LoginController extends Controller
             return LoginThrottle::response();
         }
 
-        $row = DB::table('admin')->where('userId', $user)->first(['id', 'userId', 'password', 'rollid', 'team_id']);
+        $row = DB::table('admin')->where('userId', $user)->first(['id', 'userId', 'password', 'password_scheme', 'rollid', 'team_id']);
         $hash = app('hash');
         $ok = false;
         if ($row) {
-            if (password_get_info($row->password)['algo'] !== null) {
+            if (($row->password_scheme ?? null) === 'runcount') {
+                // Account migrated from Run Count: bcrypt of base64(sha256(password)). Verify, then switch to the NPL hash.
+                $ok = password_verify(base64_encode(hash('sha256', $pass, true)), $row->password);
+                if ($ok) {
+                    DB::table('admin')->where('id', $row->id)->update(['password' => $hash->make($pass), 'password_scheme' => null]);
+                }
+            } elseif (password_get_info($row->password)['algo'] !== null) {
                 $ok = $hash->check($pass, $row->password);
             } else {
                 // Legacy plain-text row that was not migrated yet: compare safely, then upgrade it to a hash.

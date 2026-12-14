@@ -13,7 +13,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
 
     <section class="section">
       <div class="container">
-        <div class="row g-5 align-items-center">
+        <div class="row g-4 g-lg-5 align-items-center">
           <div class="col-lg-7">
             <span class="eyebrow">Our story</span>
             <h2 class="display-6 mt-2">Cricket for the community, run like a pro league</h2>
@@ -26,7 +26,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
             <!-- TODO: replace with the league's own history, venue and organiser details. -->
           </div>
           <div class="col-lg-5 text-center">
-            <img src="assets/img/npl-logo.png" class="img-fluid" style="max-width: 320px" alt="{{ site.name }} badge" width="334" height="320">
+            <img src="assets/img/npl-logo.png" class="img-fluid" style="width: min(100%, 320px); height: auto" alt="{{ site.name }} badge" width="334" height="320">
           </div>
         </div>
       </div>

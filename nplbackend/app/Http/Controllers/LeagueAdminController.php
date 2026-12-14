@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Organiser / team-owner endpoints added in Phase 3: fixtures, Playing XI and settings.
- * NOTE: like the existing admin routes these are not yet protected; Phase 4 adds JWT + role checks.
+ * Fixtures also carry the tournament and the assigned scorer (Run Count integration).
  */
 class LeagueAdminController extends Controller
 {
@@ -31,6 +31,8 @@ class LeagueAdminController extends Controller
             'result_text'       => ['nullable', 'string', 'max:200'],
             'winner_team_id'    => ['nullable', 'integer'],
             'runcount_match_id' => ['nullable', 'string', 'max:16', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'tournament_id'     => ['nullable', 'integer'],
+            'scorer_admin_id'   => ['nullable', 'integer'],
         ], ['team_b_id.different' => 'A team cannot play itself.']);
         if ($v->fails()) {
             return response()->json(['status' => false, 'message' => $v->errors()->first(), 'errors' => $v->errors()], 422);
@@ -44,7 +46,18 @@ class LeagueAdminController extends Controller
             return response()->json(['status' => false, 'message' => 'Match number ' . (int) $request->match_no . ' already exists.', 'errors' => ['match_no' => ['Match number already exists.']]], 422);
         }
 
+        $tournamentId = (int) $request->input('tournament_id') ?: (int) DB::table('tournaments')->orderByRaw("status = 'active' DESC")->orderByDesc('season_year')->value('id');
+        if ($tournamentId && !DB::table('tournaments')->where('id', $tournamentId)->exists()) {
+            return response()->json(['status' => false, 'message' => 'Unknown tournament selected.'], 422);
+        }
+        $scorerId = (int) $request->input('scorer_admin_id') ?: null;
+        if ($scorerId && !DB::table('admin')->where('id', $scorerId)->whereIn('rollid', [1, 3, 5])->exists()) {
+            return response()->json(['status' => false, 'message' => 'The selected scorer cannot score matches.'], 422);
+        }
+
         $data = [
+            'tournament_id' => $tournamentId ?: null,
+            'scorer_admin_id' => $scorerId,
             'match_no' => (int) $request->match_no,
             'stage' => $request->input('stage') ?: 'League',
             'team_a_id' => (int) $request->team_a_id,
@@ -59,8 +72,18 @@ class LeagueAdminController extends Controller
         ];
 
         if ($id) {
-            if (!DB::table('fixtures')->where('id', $id)->exists()) {
+            $existing = DB::table('fixtures')->where('id', $id)->first();
+            if (!$existing) {
                 return response()->json(['status' => false, 'message' => 'Fixture not found'], 404);
+            }
+            // Once live scoring has started, the scored match owns the teams, status and result.
+            if (DB::table('score_matches')->where('fixture_id', $id)->exists()) {
+                if ((int) $existing->team_a_id !== $data['team_a_id'] || (int) $existing->team_b_id !== $data['team_b_id']) {
+                    return response()->json(['status' => false, 'message' => 'Teams cannot change after scoring has started.'], 422);
+                }
+                foreach (['status', 'result_text', 'winner_team_id', 'runcount_match_id'] as $k) {
+                    $data[$k] = $existing->{$k};
+                }
             }
             DB::table('fixtures')->where('id', $id)->update($data);
         } else {
@@ -71,6 +94,9 @@ class LeagueAdminController extends Controller
 
     public function deleteFixture(Request $request)
     {
+        if (DB::table('score_matches')->where('fixture_id', (int) $request->input('id'))->exists()) {
+            return response()->json(['status' => false, 'message' => 'This fixture has a scored match. Delete the match first.'], 422);
+        }
         $deleted = DB::table('fixtures')->where('id', (int) $request->input('id'))->delete();
         return response()->json(['status' => (bool) $deleted, 'message' => $deleted ? 'Fixture deleted' : 'Fixture not found'], $deleted ? 200 : 404);
     }

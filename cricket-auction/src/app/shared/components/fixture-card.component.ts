@@ -2,13 +2,13 @@ import { Component, computed, inject, input } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Fixture } from '../../core/models/models';
 import { LeagueService } from '../../core/services/league.service';
-import { environment } from '../../../environments/environment';
+import { RouterLink } from '@angular/router';
 
-/** One match: teams, date/venue, status and (when linked) a Run Count live/scorecard link. */
+/** One match: teams, date/venue, status and (when linked) a link to its live score / scorecard page. */
 @Component({
   selector: 'app-fixture-card',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, RouterLink],
   template: `
     @let f = fixture();
     <article class="npl-card fixture" [class.live]="f.status === 'live'">
@@ -35,9 +35,9 @@ import { environment } from '../../../environments/environment';
         </div>
         @if (scoreUrl()) {
           <a class="btn btn-sm w-100 mt-3 btn-icon justify-content-center" [class.btn-accent]="f.status === 'live'" [class.btn-outline-primary]="f.status !== 'live'"
-             [href]="scoreUrl()" target="_blank" rel="noopener">
+             [routerLink]="scoreUrl()">
             <i class="bi" [class.bi-broadcast]="f.status === 'live'" [class.bi-card-list]="f.status !== 'live'" aria-hidden="true"></i>
-            {{ f.status === 'live' ? 'Watch live score' : 'Full scorecard' }} <span class="visually-hidden">(opens in a new tab)</span>
+            {{ f.status === 'live' ? 'Watch live score' : 'Full scorecard' }}
           </a>
         }
       </footer>
@@ -64,7 +64,7 @@ export class FixtureCardComponent {
   protected readonly logoB = computed(() => this.league.logoUrl(this.fixture().team_b_logo));
   protected readonly scoreUrl = computed(() => {
     const id = this.fixture().runcount_match_id;
-    return id && environment.runCountUrl ? `${environment.runCountUrl}/${encodeURIComponent(id)}` : null;
+    return id ? ['/live', id] : null;
   });
   protected readonly statusLabel = computed(() => ({
     scheduled: 'Upcoming', live: 'Live', completed: 'Completed', abandoned: 'Abandoned',

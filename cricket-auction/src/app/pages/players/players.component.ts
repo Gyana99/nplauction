@@ -14,6 +14,7 @@ import { EmptyStateComponent } from '../../shared/components/empty-state.compone
   standalone: true,
   imports: [FormsModule, RouterLink, PageHeaderComponent, PlayerCardComponent, EmptyStateComponent],
   templateUrl: './players.component.html',
+  styles: [`.player-skel { height: 128px; } @media (min-width: 576px) { .player-skel { height: 360px; } }`],
 })
 export class PlayersComponent {
   private readonly league = inject(LeagueService);

@@ -13,6 +13,26 @@ import { EmptyStateComponent } from '../../shared/components/empty-state.compone
   standalone: true,
   imports: [RouterLink, PageHeaderComponent, PlayerAvatarComponent, EmptyStateComponent],
   templateUrl: './player-detail.component.html',
+  styles: [`
+    /* Shared .npl-card is height: 100%; stacked cards here should size to content.
+       A card that is the only thing in a grid column still stretches, so side-by-side cards line up. */
+    .npl-card { height: auto; }
+    .row > [class*='col'] > .npl-card:only-child { height: 100%; }
+    .pd-body { padding: 1rem .5rem .5rem; min-width: 0; }
+    .pd-name { overflow-wrap: anywhere; }
+    .pd-skel { height: 380px; }
+    /* Tablet and up: the photo card sizes to its content and stays in view while scrolling. */
+    @media (min-width: 768px) { .row > [class*='col'] > .pd-identity.npl-card { height: auto; position: sticky; top: 5.5rem; } }
+    /* Phones: photo beside the name instead of a full-width square. */
+    @media (max-width: 767.98px) {
+      .npl-card, .row > [class*='col'] > .npl-card:only-child { height: auto; }
+      .pd-identity { display: flex; align-items: center; gap: 1rem; }
+      .pd-photo { flex: 0 0 112px; }
+      .pd-body { padding: 0; }
+      .pd-name { font-size: 1.35rem; }
+      .pd-skel { height: 144px; }
+    }
+  `],
 })
 export class PlayerDetailComponent {
   private readonly league = inject(LeagueService);

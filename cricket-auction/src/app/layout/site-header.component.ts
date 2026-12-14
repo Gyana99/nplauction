@@ -25,12 +25,11 @@ export class SiteHeaderComponent {
   protected readonly nav: NavItem[] = [
     { label: 'Home', path: '/', exact: true },
     { label: 'About League', path: '/about' },
-    { label: 'Registered Players', path: '/players' },
+    { label: 'All Players', path: '/players' },
     { label: 'Teams', path: '/teams' },
     { label: 'Auction', path: '/auction' },
     { label: 'Fixtures', path: '/fixtures' },
-    { label: 'Results', path: '/results' },
-    { label: 'Contact', path: '/contact' },
+    { label: 'Live', path: '/live' },
   ];
 
   constructor() {

@@ -31,6 +31,9 @@ export interface PlayerProfile {
   batting_style: string | null;
   bowling_style: string | null;
   previous_team: string | null;
+  previous_tournament: string | null;
+  prev_runs: number | null;
+  prev_wickets: number | null;
   category: string | null;
   availability: string | null;
   preferred_position: string | null;

@@ -44,7 +44,7 @@ interface TeamView { team: Team; logo: string | null; squad: PublicPlayer[]; spe
                       <div class="col stat"><div class="stat-value">{{ v.squad.length }}</div><div class="stat-label">Players</div></div>
                       <div class="col stat border-start"><div class="stat-value">{{ v.team.amount }}</div><div class="stat-label">Points left</div></div>
                     </div>
-                    <button type="button" class="btn btn-outline-primary btn-sm w-100" (click)="toggle(v.team.id)" [attr.aria-expanded]="open() === v.team.id"
+                    <button type="button" class="btn btn-outline-primary w-100" (click)="toggle(v.team.id)" [attr.aria-expanded]="open() === v.team.id"
                             [disabled]="!v.squad.length">
                       {{ v.squad.length ? (open() === v.team.id ? 'Hide squad' : 'View squad') : 'No players yet' }}
                     </button>

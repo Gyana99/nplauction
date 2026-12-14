@@ -3,10 +3,12 @@
     <h1>Dashboard</h1>
     <p>Welcome back, {{ auth.user()?.userId }}. Here's where the league stands.</p>
   </div>
-  @if (auth.isOrganiser()) {
+  @if (auth.can(['1', '4'])) {
     <a class="btn btn-accent btn-icon" routerLink="/auction"><i class="bi bi-hammer" aria-hidden="true"></i> Open auction</a>
   } @else if (auth.isOwner()) {
     <a class="btn btn-accent btn-icon" routerLink="/my-team"><i class="bi bi-shield-check" aria-hidden="true"></i> My squad</a>
+  } @else if (auth.can(['3', '5'])) {
+    <a class="btn btn-accent btn-icon" routerLink="/matches"><i class="bi bi-broadcast" aria-hidden="true"></i> Matches</a>
   }
 </div>
 
@@ -28,6 +30,28 @@
     </div>
   }
 </div>
+
+@if (matches().length) {
+<section class="panel mb-4">
+  <div class="panel-head"><h2>Matches</h2><a routerLink="/matches" class="small">All matches</a></div>
+  <div class="row g-0">
+    @for (m of matches(); track m.id) {
+      <div class="col-md-6 col-xl-4 border-end border-bottom">
+        <a class="d-block p-3 text-reset text-decoration-none" [routerLink]="['/matches', m.id]">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="text-muted-npl">@if (m.matchNo) { Match {{ m.matchNo }} } @else { Friendly }</span>
+            @if (m.status === 'live') { <span class="badge text-bg-danger">LIVE</span> } @else { <span class="badge text-bg-secondary">Result</span> }
+          </div>
+          @for (sc of m.summary.scores; track $index) {
+            <div class="d-flex justify-content-between" [class.fw-bold]="sc.current"><span>{{ sc.team }}</span><span>{{ sc.runs }}/{{ sc.wickets }} ({{ sc.overs }})</span></div>
+          }
+          @if (m.result) { <div class="small text-success fw-semibold mt-1">{{ m.result }}</div> }
+        </a>
+      </div>
+    }
+  </div>
+</section>
+}
 
 <div class="row g-4">
   <!-- Team purses -->

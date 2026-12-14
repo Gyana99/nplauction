@@ -1,10 +1,10 @@
-<app-page-header [title]="player()?.name ?? 'Player profile'" crumb="Profile" [parent]="{ label: 'Registered Players', path: '/players' }"
-  [eyebrow]="player()?.registrationNo ?? 'NPL 2026'" />
+<app-page-header [title]="player()?.name ?? 'Player profile'" crumb="Profile" [parent]="{ label: 'All Players', path: '/players' }"
+  [eyebrow]="player()?.registrationNo ?? 'NPL 6'" />
 
 <section class="section-sm">
   <div class="container">
     @if (loading()) {
-      <div class="row g-4"><div class="col-md-4"><div class="skeleton" style="height: 380px"></div></div><div class="col-md-8"><div class="skeleton" style="height: 380px"></div></div></div>
+      <div class="row g-4"><div class="col-md-4"><div class="skeleton pd-skel"></div></div><div class="col-md-8"><div class="skeleton" style="height: 380px"></div></div></div>
     } @else if (!player()) {
       <app-empty-state icon="bi-person-x" title="Player not found" message="This player doesn't exist or hasn't been approved yet.">
         <a class="btn btn-primary" routerLink="/players">Back to all players</a>
@@ -13,11 +13,11 @@
       @let p = player()!;
       <div class="row g-4">
         <div class="col-md-5 col-lg-4">
-          <div class="npl-card p-3">
-            <app-player-avatar [src]="p.photoUrl" [name]="p.name" fontSize="4rem" />
-            <div class="p-2 pt-3">
+          <div class="npl-card p-3 pd-identity">
+            <div class="pd-photo"><app-player-avatar [src]="p.photoUrl" [name]="p.name" fontSize="2.5rem" /></div>
+            <div class="pd-body">
               <span class="badge-role {{ roleClass(p.type) }}">{{ p.type }}</span>
-              <h2 class="h3 mt-2 mb-1" style="text-transform:none">{{ p.name }}</h2>
+              <h2 class="h3 mt-2 mb-1 pd-name" style="text-transform:none">{{ p.name }}</h2>
               <p class="text-muted-npl mb-0">Age {{ p.age }}@if (p.location) { · {{ p.location }} }</p>
             </div>
           </div>
@@ -28,7 +28,6 @@
             <dl class="row mb-0">
               <dt class="col-sm-4 text-muted-npl fw-normal">Batting style</dt><dd class="col-sm-8">{{ p.battingStyle ?? '—' }}</dd>
               <dt class="col-sm-4 text-muted-npl fw-normal">Bowling style</dt><dd class="col-sm-8">{{ p.bowlingStyle ?? '—' }}</dd>
-              <dt class="col-sm-4 text-muted-npl fw-normal">Previous team</dt><dd class="col-sm-8">{{ p.previousTeam ?? '—' }}</dd>
               <dt class="col-sm-4 text-muted-npl fw-normal">Auction status</dt>
               <dd class="col-sm-8 mb-0">
                 @if (p.soldPrice > 0 && team()) {

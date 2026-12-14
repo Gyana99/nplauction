@@ -15,23 +15,34 @@ use Illuminate\Support\Facades\File;
 
 class RegistrationController extends Controller
 {
-    public const PLAYER_TYPES = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket Keeper'];
-    public const BATTING_STYLES = ['Right Handed', 'Left Handed'];
-    public const BOWLING_STYLES = ['Right Arm Fast', 'Left Arm Fast', 'Right Arm Medium', 'Left Arm Medium', 'Right Arm Spin', 'Left Arm Spin', 'Not Applicable'];
+    public const PLAYER_TYPES = ['Batsman', 'Bowler', 'All-Rounder', 'Wicketkeeper-Batsman'];
+    public const BATTING_STYLES = ['Right-Hand Bat', 'Left-Hand Bat'];
+    public const BOWLING_STYLES = [
+        'Right-Arm Fast', 'Right-Arm Fast Medium', 'Right-Arm Medium Fast', 'Right-Arm Medium',
+        'Left-Arm Fast', 'Left-Arm Fast Medium', 'Left-Arm Medium Fast', 'Left-Arm Medium',
+        'Right-Arm Off Spin', 'Right-Arm Leg Spin', 'Left-Arm Orthodox Spin', 'Left-Arm Wrist Spin',
+    ];
+    /** Player types that bat / bowl: only these must give a batting / bowling style. */
+    public const BATTING_TYPES = ['Batsman', 'All-Rounder', 'Wicketkeeper-Batsman'];
+    public const BOWLING_TYPES = ['Bowler', 'All-Rounder'];
     public const GENDERS = ['Male', 'Female', 'Other'];
-    public const CATEGORIES = ['Senior', 'U-19', 'Icon'];
-    public const AVAILABILITY = ['Full Season', 'Weekends Only', 'Partial'];
 
     /**
      * Public player registration.
-     * Validates every field server-side, blocks duplicate mobile/email (409), stores the photo,
-     * hashes the password and returns the new Player Registration ID (e.g. NPL26-0005).
+     * Validates every field server-side, blocks duplicate mobile/email within the current season (409),
+     * stores the (already cropped) photo, hashes the password and returns the new Player Registration ID.
+     * Players who played in the previous season may optionally give their total runs and wickets
+     * (self-reported, stored in prev_runs / prev_wickets).
      */
     public function registration(Request $request)
     {
         if (Settings::get('registration_open') !== '1') {
             return response()->json(['status' => false, 'message' => 'Registrations are closed.'], 403);
         }
+
+        $type = (string) $request->input('type_of_player');
+        $needsBat = in_array($type, self::BATTING_TYPES, true);
+        $needsBowl = in_array($type, self::BOWLING_TYPES, true);
 
         $mobile = '/^[6-9][0-9]{9}$/';
         $validator = Validator::make($request->all(), [
@@ -46,28 +57,22 @@ class RegistrationController extends Controller
             'state'               => ['required', 'string', 'max:80'],
             'photo'               => ['required', 'string'],
             'type_of_player'      => ['required', Rule::in(self::PLAYER_TYPES)],
-            'batting_style'       => ['required', Rule::in(self::BATTING_STYLES)],
-            'bowling_style'       => ['required', Rule::in(self::BOWLING_STYLES)],
-            'previous_team'       => ['nullable', 'string', 'max:100'],
+            // Hidden styles are not validated and are stored as NULL.
+            'batting_style'       => $needsBat ? ['required', Rule::in(self::BATTING_STYLES)] : ['nullable'],
+            'bowling_style'       => $needsBowl ? ['required', Rule::in(self::BOWLING_STYLES)] : ['nullable'],
+            'played_previous'     => ['nullable', 'boolean'],
             'previous_tournament' => ['nullable', 'string', 'max:150'],
-            'prev_matches'        => ['nullable', 'integer', 'min:0', 'max:2000'],
             'prev_runs'           => ['nullable', 'integer', 'min:0', 'max:100000'],
-            'highest_score'       => ['nullable', 'regex:/^[0-9]{1,3}\*?$/'],
-            'batting_avg'         => ['nullable', 'numeric', 'min:0', 'max:500'],
             'prev_wickets'        => ['nullable', 'integer', 'min:0', 'max:5000'],
-            'best_bowling'        => ['nullable', 'regex:/^[0-9]{1,2}\/[0-9]{1,3}$/'],
-            'bowling_avg'         => ['nullable', 'numeric', 'min:0', 'max:500'],
-            'experience'          => ['nullable', 'string', 'max:1000'],
-            'category'            => ['nullable', Rule::in(array_merge([''], self::CATEGORIES))],
-            'availability'        => ['required', Rule::in(self::AVAILABILITY)],
-            'preferred_position'  => ['nullable', 'string', 'max:40'],
-            'emergency_contact'   => ['required', "regex:$mobile"],
             'password'            => ['required', 'string', 'min:8', 'max:64', 'regex:/[A-Za-z]/', 'regex:/[0-9]/', 'confirmed'],
             'terms_accepted'      => ['accepted'],
         ], [
             'mobile_no.regex' => 'Enter a valid 10-digit Indian mobile number.',
             'whatsapp_no.regex' => 'Enter a valid 10-digit WhatsApp number.',
-            'emergency_contact.regex' => 'Enter a valid 10-digit emergency contact number.',
+            'prev_runs.integer' => 'Total runs must be a whole number.',
+            'prev_wickets.integer' => 'Total wickets must be a whole number.',
+            'batting_style.required' => 'Select a batting style.',
+            'bowling_style.required' => 'Select a bowling style.',
             'password.regex' => 'Password must contain letters and numbers.',
             'terms_accepted.accepted' => 'You must accept the terms and conditions.',
         ]);
@@ -84,15 +89,17 @@ class RegistrationController extends Controller
             return response()->json(['status' => false, 'message' => $msg, 'errors' => ['dob' => [$msg]]], 422);
         }
 
-        // Duplicate registration check (rejected registrations may register again).
+        $season = Settings::int('season_year');
+
+        // Duplicate registration check within the current season (rejected registrations may register again).
         $email = strtolower(trim($request->input('email')));
         $dupes = [];
-        $active = fn () => DB::table('player_registration')->where('status', '!=', 2);
+        $active = fn () => DB::table('player_registration')->where('season_year', $season)->where('status', '!=', 2);
         if ($active()->where('mobile_no', $request->input('mobile_no'))->exists()) {
-            $dupes['mobile_no'] = ['This mobile number is already registered.'];
+            $dupes['mobile_no'] = ['This mobile number is already registered for this season.'];
         }
         if ($active()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
-            $dupes['email'] = ['This email address is already registered.'];
+            $dupes['email'] = ['This email address is already registered for this season.'];
         }
         if ($dupes) {
             return response()->json(['status' => false, 'message' => 'You have already registered. Log in to check your status.', 'errors' => $dupes], 409);
@@ -103,11 +110,15 @@ class RegistrationController extends Controller
             return response()->json(['status' => false, 'message' => $saved['error'], 'errors' => ['photo' => [$saved['error']]]], 422);
         }
 
-        $nullIfEmpty = fn ($v) => ($v === '' || $v === null) ? null : $v;
+        // Previous-season totals only when the player says they played; otherwise nothing is stored.
+        $played = filter_var($request->input('played_previous'), FILTER_VALIDATE_BOOLEAN);
+        $intOrNull = fn ($v) => ($v === '' || $v === null) ? null : (int) $v;
+
         DB::beginTransaction();
         try {
             $now = Carbon::now()->toDateTimeString();
             $id = DB::table('player_registration')->insertGetId([
+                'season_year'         => $season,
                 'name'                => trim($request->input('name')),
                 'mobile_no'           => $request->input('mobile_no'),
                 'whatsapp_no'         => $request->input('whatsapp_no'),
@@ -120,35 +131,24 @@ class RegistrationController extends Controller
                 'gender'              => $request->input('gender'),
                 'photo'               => $saved['file'],
                 'base_price'          => Settings::int('default_base_price'),
-                'type_of_player'      => $request->input('type_of_player'),
-                'batting_style'       => $request->input('batting_style'),
-                'bowling_style'       => $request->input('bowling_style'),
-                'previous_team'       => $nullIfEmpty($request->input('previous_team')),
-                'previous_tournament' => $nullIfEmpty($request->input('previous_tournament')),
-                'prev_matches'        => $nullIfEmpty($request->input('prev_matches')),
-                'prev_runs'           => $nullIfEmpty($request->input('prev_runs')),
-                'highest_score'       => $nullIfEmpty($request->input('highest_score')),
-                'batting_avg'         => $nullIfEmpty($request->input('batting_avg')),
-                'prev_wickets'        => $nullIfEmpty($request->input('prev_wickets')),
-                'best_bowling'        => $nullIfEmpty($request->input('best_bowling')),
-                'bowling_avg'         => $nullIfEmpty($request->input('bowling_avg')),
-                'experience'          => $nullIfEmpty($request->input('experience')),
-                'category'            => $nullIfEmpty($request->input('category')),
-                'availability'        => $request->input('availability'),
-                'preferred_position'  => $nullIfEmpty($request->input('preferred_position')),
-                'emergency_contact'   => $request->input('emergency_contact'),
+                'type_of_player'      => $type,
+                'batting_style'       => $needsBat ? $request->input('batting_style') : null,
+                'bowling_style'       => $needsBowl ? $request->input('bowling_style') : null,
+                'previous_tournament' => $played ? (trim((string) $request->input('previous_tournament')) ?: null) : null,
+                'prev_runs'           => $played ? $intOrNull($request->input('prev_runs')) : null,
+                'prev_wickets'        => $played ? $intOrNull($request->input('prev_wickets')) : null,
                 'password_hash'       => app('hash')->make($request->input('password')),
                 'terms_accepted_at'   => $now,
                 'status'              => 0,
                 'created_at'          => $now,
             ]);
-            $regNo = sprintf('NPL%02d-%04d', Settings::int('season_year') % 100, $id);
+            $regNo = sprintf('NPL%02d-%04d', $season % 100, $id);
             DB::table('player_registration')->where('id', $id)->update(['registration_no' => $regNo]);
             DB::commit();
         } catch (Exception $e) {
             DB::rollBack();
             ImageStore::delete($saved['file'], 'playerimage');
-            return response()->json(['status' => false, 'message' => 'Server error, please try again.', 'error' => $e->getMessage()], 500);
+            return response()->json(['status' => false, 'message' => 'Server error, please try again.'], 500);
         }
 
         return response()->json([

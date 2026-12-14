@@ -134,7 +134,7 @@ export class PlayingXiComponent {
     doc.setFontSize(16);
     doc.text(`${this.team?.team_name ?? 'Team'} - Playing XI`, 14, 16);
     doc.setFontSize(9);
-    doc.text(`NPL 2026 · generated ${new Date().toLocaleString('en-IN')}`, 14, 22);
+    doc.text(`NPL 6 · generated ${new Date().toLocaleString('en-IN')}`, 14, 22);
     autoTable(doc, {
       startY: 28,
       head: [['#', 'Player', 'Player ID', 'Type', 'Role', '']],

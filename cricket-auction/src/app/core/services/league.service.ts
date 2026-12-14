@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map, shareReplay } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ApiList, Fixture, PlayerRow, PublicPlayer, Team } from '../models/models';
+import { ApiList, Fixture, LiveMatch, LiveMatchDetail, PlayerRow, PublicPlayer, PublicTournament, StandingRow, Team } from '../models/models';
 
 /**
  * Read-only league data for the public site, from the GET /public/* endpoints.
@@ -54,6 +54,24 @@ export class LeagueService {
     return this.fixtures$;
   }
 
+  /** Live and finished scored matches (not cached: polled by the live pages). */
+  liveMatches(status: '' | 'live' | 'finished' = ''): Observable<LiveMatch[]> {
+    return this.http.get<ApiList<LiveMatch>>(`${this.api}public/live`, { params: status ? { status } : {} }).pipe(map((r) => (r.status ? r.data : [])));
+  }
+
+  liveMatch(id: string): Observable<LiveMatchDetail> {
+    return this.http.get<{ data: LiveMatchDetail }>(`${this.api}public/live/${encodeURIComponent(id)}`).pipe(map((r) => r.data));
+  }
+
+  tournaments(): Observable<PublicTournament[]> {
+    return this.http.get<ApiList<PublicTournament>>(`${this.api}public/tournaments`).pipe(map((r) => (r.status ? r.data : [])));
+  }
+
+  pointsTable(tournamentId?: number): Observable<StandingRow[]> {
+    const params: Record<string, string> = tournamentId ? { tournament_id: String(tournamentId) } : {};
+    return this.http.get<ApiList<StandingRow>>(`${this.api}public/points-table`, { params }).pipe(map((r) => (r.status ? r.data : [])));
+  }
+
   logoUrl(file: string | null): string | null {
     return file ? this.teamLogoBase + file : null;
   }
@@ -74,6 +92,7 @@ export class LeagueService {
       battingStyle: p.batting_style ?? null,
       bowlingStyle: p.bowling_style ?? null,
       previousTeam: p.previous_team ?? null,
+      previousTournament: p.previous_tournament ?? null,
       matches: num(p.prev_matches),
       runs: num(p.prev_runs),
       wickets: num(p.prev_wickets),

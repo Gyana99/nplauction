@@ -3,15 +3,13 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
-/** Everything the registration form collects (photo as a data: URL). */
+/** Everything the registration form sends (photo as a data: URL of the cropped JPEG). */
 export interface RegistrationPayload {
-  // Legacy keys the existing /registration endpoint already reads.
   name: string;
   mobile_no: string;
   age: number;
   type_of_player: string;
   photo: string;
-  // New keys (stored once the Phase 3 columns exist; ignored by the old endpoint).
   dob: string;
   gender: string;
   whatsapp_no: string;
@@ -19,22 +17,14 @@ export interface RegistrationPayload {
   address: string;
   district: string;
   state: string;
-  batting_style: string;
-  bowling_style: string;
-  previous_team: string;
-  previous_tournament: string;
-  prev_matches: number | null;
+  /** Only for player types that bat / bowl; otherwise null. */
+  batting_style: string | null;
+  bowling_style: string | null;
+  /** Optional: played in the previous season, with self-reported totals (null when not given). */
+  played_previous: boolean;
+  previous_tournament: string | null;
   prev_runs: number | null;
-  highest_score: string;
-  batting_avg: number | null;
   prev_wickets: number | null;
-  best_bowling: string;
-  bowling_avg: number | null;
-  experience: string;
-  category: string;
-  availability: string;
-  preferred_position: string;
-  emergency_contact: string;
   password: string;
   password_confirmation: string;
   terms_accepted: boolean;
@@ -63,8 +53,8 @@ export class RegistrationService {
     );
   }
 
-  /** Reads a File as a data: URL (the format the backend expects). */
-  static toDataUrl(file: File): Promise<string> {
+  /** Reads a Blob/File as a data: URL (the format the backend expects). */
+  static toDataUrl(file: Blob): Promise<string> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
