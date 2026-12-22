@@ -9,6 +9,9 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
 
 const MAX_HISTORY = 60;
 const RETRY_MS = 4000;
+/** Unsaved scoring survives a page refresh / closed tab: kept per match with the server version it builds on. */
+const PENDING_KEY = (id: string) => `npl-score-pending:${id}`;
+interface Pending { base: number; state: MatchState; at: number }
 
 /**
  * The match being scored (port of Run Count's MatchService). The ICC engine runs here in the
@@ -27,6 +30,8 @@ export class MatchSessionService {
   readonly error = signal<string | null>(null);
   readonly canUndo = signal(false);
   readonly saveStatus = signal<SaveStatus>('idle');
+  /** True when the last load brought back balls that were scored but not saved before a refresh. */
+  readonly restored = signal(false);
 
   private history: MatchState[] = [];
   private version = 0;
@@ -57,6 +62,16 @@ export class MatchSessionService {
     this.version = rec.version;
     this.saveStatus.set('saved');
     this._state.set(rec.state);
+    // Balls scored here but not saved before a refresh: only if nobody saved the match since (same version).
+    const pending = this.readPending(rec.id);
+    this.restored.set(false);
+    if (pending && pending.base === rec.version && JSON.stringify(pending.state) !== JSON.stringify(rec.state)) {
+      this._state.set(pending.state);
+      this.restored.set(true);
+      this.markDirty();
+    } else {
+      this.clearPending(rec.id);
+    }
     return rec;
   }
 
@@ -65,6 +80,7 @@ export class MatchSessionService {
     const id = this.matchId();
     if (!id) return;
     this.dirty = false;
+    this.clearPending(id);
     await this.load(id);
   }
 
@@ -101,8 +117,34 @@ export class MatchSessionService {
     this.markDirty();
   }
 
+  private readPending(id: string): Pending | null {
+    try {
+      const raw = localStorage.getItem(PENDING_KEY(id));
+      const p = raw ? (JSON.parse(raw) as Pending) : null;
+      return p && typeof p.base === 'number' && p.state ? p : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private writePending(): void {
+    const id = this.matchId();
+    const state = this._state();
+    if (!id || !state) return;
+    try {
+      localStorage.setItem(PENDING_KEY(id), JSON.stringify({ base: this.version, state, at: Date.now() } satisfies Pending));
+    } catch {
+      /* storage full or blocked: the in-memory retry still works */
+    }
+  }
+
+  private clearPending(id: string): void {
+    try { localStorage.removeItem(PENDING_KEY(id)); } catch { /* ignore */ }
+  }
+
   private markDirty(): void {
     this.dirty = true;
+    this.writePending();
     this.cancelRetry();
     void this.flush();
   }
@@ -129,6 +171,8 @@ export class MatchSessionService {
           const r = await firstValueFrom(this.api.saveMatch(id, this.version, state, matchSummary(state)));
           if (this.matchId() === id && r.data) this.version = r.data.version;
           this.saveStatus.set(this.dirty ? 'saving' : 'saved');
+          if (this.dirty) this.writePending();
+          else this.clearPending(id);
         } catch (e) {
           const status = e instanceof HttpErrorResponse ? e.status : 0;
           const msg = e instanceof HttpErrorResponse ? (e.error?.message as string | undefined) : undefined;

@@ -1,147 +1,186 @@
-import { Component, OnDestroy, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, input, signal } from '@angular/core';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { LeagueService } from '../../core/services/league.service';
-import { LiveBall, LiveMatchDetail } from '../../core/models/models';
-import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { LiveMatchDetail, ScoreInnings, XiPlayer } from '../../core/models/models';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
+import { TeamCrestComponent } from '../../shared/components/match/team-crest.component';
+import { BallStripComponent } from '../../shared/components/match/ball-strip.component';
+import { PerformerCardComponent } from '../../shared/components/match/performer-card.component';
+import { economy, parseDate, strikeRate, superOverScores, teamScores, tossText, tournamentLabel } from '../../shared/components/match/match-utils';
 
-/** One match: live summary (polled every 3 s while live) and the full scorecard. */
+type Section = 'live' | 'scorecard' | 'commentary' | 'xi' | 'info';
+
+const DESKTOP = '(min-width: 992px)';
+
+/**
+ * /live/:id — one scored match. Compact match header, sticky section tabs, and a main column (live view,
+ * scorecard, commentary, Playing XI, match info) with a supporting side column on desktop.
+ * Polls every 3 s (15 s in a background tab) while the match is live; a finished match is loaded once.
+ */
 @Component({
   selector: 'app-live-match',
   standalone: true,
-  imports: [RouterLink, PageHeaderComponent, EmptyStateComponent],
-  template: `
-    <app-page-header [title]="m()?.title || 'Match'" [parent]="{ label: 'Live scores', path: '/live' }" crumb="Scorecard"
-      [subtitle]="m() ? (m()!.tournamentName ? m()!.tournamentName + ' · ' : '') + (m()!.venue || 'Venue TBC') + ' · ' + m()!.matchDate : ''" />
-    <section class="section-sm">
-      <div class="container">
-        @if (notFound()) {
-          <app-empty-state icon="bi-question-circle" title="Match not found" message="It may have been removed.">
-            <a class="btn btn-primary" routerLink="/live">All matches</a>
-          </app-empty-state>
-        } @else if (!m()) {
-          <div class="skeleton" style="height: 320px"></div>
-        } @else {
-          @if (m(); as x) {
-            <div class="card summary mb-4">
-              <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <span class="small text-body-secondary">{{ x.teams[x.toss.winner] }} won the toss and chose to {{ x.toss.decision }}</span>
-                  @if (x.status === 'live') { <span class="badge text-bg-danger">LIVE · updates every 3 s</span> } @else { <span class="badge text-bg-success">Result</span> }
-                </div>
-                @for (s of x.summary.scores; track $index) {
-                  <div class="d-flex justify-content-between line" [class.current]="s.current">
-                    <span>{{ s.team }} <small class="text-body-secondary">{{ s.label }}</small></span>
-                    <span class="text-nowrap">{{ s.runs }}/{{ s.wickets }} <small class="text-body-secondary">({{ s.overs }})</small></span>
-                  </div>
-                }
-                @if (x.current; as c) {
-                  <div class="row g-2 small mt-2">
-                    <div class="col-sm-6"><i class="bi bi-person-fill" aria-hidden="true"></i> {{ c.striker }}* · {{ c.nonStriker }}</div>
-                    <div class="col-sm-6"><i class="bi bi-record-circle" aria-hidden="true"></i> {{ c.bowler || '—' }}</div>
-                  </div>
-                  <div class="d-flex flex-wrap gap-1 mt-2" aria-label="This over">
-                    @for (b of c.thisOver; track $index) { <span class="ball" [class.w]="b.wicket" [class.b4]="b.boundary && b.runs === 4" [class.b6]="b.boundary && b.runs === 6" [class.x]="!b.legal">{{ label(b) }}</span> }
-                    @empty { <span class="small text-body-secondary">New over</span> }
-                  </div>
-                }
-                @if (x.result) { <p class="result mt-3 mb-0">{{ x.result }}</p> }
-              </div>
-            </div>
-
-            @if (x.scorecard.length > 1) {
-              <div class="btn-group flex-wrap mb-3" role="tablist" aria-label="Innings">
-                @for (inn of x.scorecard; track inn.no; let i = $index) {
-                  <button type="button" role="tab" class="btn btn-sm" [class.btn-primary]="tab() === i" [class.btn-outline-primary]="tab() !== i" [attr.aria-selected]="tab() === i" (click)="tab.set(i)">
-                    {{ x.teams[inn.battingSide] }} · {{ inn.label }}
-                  </button>
-                }
-              </div>
-            }
-            @if (x.scorecard[tab()]; as inn) {
-              <div class="card mb-4">
-                <div class="card-header d-flex justify-content-between flex-wrap gap-2">
-                  <strong>{{ x.teams[inn.battingSide] }} · {{ inn.label }}</strong>
-                  <span>{{ inn.runs }}/{{ inn.wickets }} ({{ inn.overs }} ov, RR {{ inn.runRate }})@if (inn.target) { · target {{ inn.target }} }</span>
-                </div>
-                <div class="table-responsive">
-                  <table class="table table-sm mb-0 sc">
-                    <thead><tr><th scope="col">Batter</th><th scope="col"></th><th scope="col" class="n">R</th><th scope="col" class="n">B</th><th scope="col" class="n">4s</th><th scope="col" class="n">6s</th><th scope="col" class="n">SR</th></tr></thead>
-                    <tbody>
-                      @for (b of inn.batting; track $index) {
-                        <tr><td class="fw-semibold">{{ b.name }}</td><td class="small text-body-secondary">{{ b.how_out }}</td>
-                          <td class="n fw-bold">{{ b.runs }}</td><td class="n">{{ b.balls }}</td><td class="n">{{ b.fours }}</td><td class="n">{{ b.sixes }}</td>
-                          <td class="n">{{ b.balls ? (b.runs * 100 / b.balls).toFixed(1) : '-' }}</td></tr>
-                      }
-                      <tr><td>Extras</td><td class="small text-body-secondary">w {{ inn.extras.wides }}, nb {{ inn.extras.noballs }}, b {{ inn.extras.byes }}, lb {{ inn.extras.legbyes }}, p {{ inn.extras.penalty }}</td>
-                        <td class="n fw-bold">{{ inn.extras.wides + inn.extras.noballs + inn.extras.byes + inn.extras.legbyes + inn.extras.penalty }}</td><td colspan="4"></td></tr>
-                    </tbody>
-                  </table>
-                  <table class="table table-sm mb-0 sc">
-                    <thead><tr><th scope="col">Bowler</th><th scope="col" class="n">O</th><th scope="col" class="n">M</th><th scope="col" class="n">R</th><th scope="col" class="n">W</th><th scope="col" class="n">Econ</th><th scope="col" class="n">Wd/Nb</th></tr></thead>
-                    <tbody>
-                      @for (b of inn.bowling; track $index) {
-                        <tr><td class="fw-semibold">{{ b.name }}</td><td class="n">{{ b.overs }}</td><td class="n">{{ b.maidens }}</td><td class="n">{{ b.runs }}</td>
-                          <td class="n fw-bold">{{ b.wickets }}</td><td class="n">{{ econ(b.runs, b.overs) }}</td><td class="n">{{ b.wides }}/{{ b.noballs }}</td></tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            } @else { <p class="text-body-secondary">The scorecard appears after the first ball.</p> }
-          }
-        }
-      </div>
-    </section>
-  `,
-  styles: [`
-    .summary { border-radius: 1rem; }
-    .line { font-size: 1.15rem; padding: .2rem 0; }
-    .line.current { font-weight: 800; }
-    .result { color: var(--npl-green-dark, #198754); font-weight: 700; }
-    .ball { min-width: 2rem; height: 2rem; padding: 0 .35rem; border-radius: 1rem; display: inline-grid; place-items: center; font-weight: 700; font-size: .8rem; background: var(--bs-secondary-bg); }
-    .ball.b4 { background: #0d6efd; color: #fff; } .ball.b6 { background: #6f42c1; color: #fff; }
-    .ball.w { background: #dc3545; color: #fff; } .ball.x { outline: 2px dashed #fd7e14; }
-    .sc th.n, .sc td.n { text-align: right; width: 3.5rem; }
-  `],
+  imports: [RouterLink, DatePipe, DecimalPipe, NgTemplateOutlet, EmptyStateComponent, TeamCrestComponent, BallStripComponent, PerformerCardComponent],
+  templateUrl: './live-match.component.html',
+  styleUrls: ['./live-match.component.scss', './live-match.sections.scss'],
 })
 export class LiveMatchComponent implements OnInit, OnDestroy {
   readonly id = input.required<string>();
+  /** ?from=completed when opened from the match history. */
+  readonly from = input<string | undefined>();
   private readonly league = inject(LeagueService);
+
   readonly m = signal<LiveMatchDetail | null>(null);
   readonly notFound = signal(false);
+  readonly failed = signal(false);
+  /** Selected innings (index into scorecard). */
   readonly tab = signal(0);
+  /** Set once the user picks an innings: live updates then never move the selection. */
+  private userPickedInnings = false;
+  private readonly picked = signal<Section | null>(null);
+  /** Secondary sections (fall of wickets, partnerships) start open on desktop, collapsed on phones. */
+  protected readonly desktop = signal(typeof matchMedia === 'function' ? matchMedia(DESKTOP).matches : true);
+  private mq: MediaQueryList | null = null;
+  private readonly onMq = (e: MediaQueryListEvent) => this.desktop.set(e.matches);
+
   private timer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
 
-  ngOnInit(): void { this.poll(); }
+  protected readonly isLive = computed(() => this.m()?.status === 'live');
+  protected readonly toCompleted = computed(() => this.from() === 'completed' || this.m()?.status === 'finished');
+  protected readonly tournament = computed(() => (this.m()?.tournamentName ? tournamentLabel(this.m()!.tournamentName, this.m()!.season) : 'Friendly match'));
+  protected readonly date = computed(() => parseDate(this.m()?.fixtureDate ?? this.m()?.matchDate));
+  protected readonly toss = computed(() => tossText(this.m()?.teams, this.m()?.toss));
+  protected readonly superOvers = computed(() => superOverScores(this.m()?.summary.scores));
+  protected readonly hasWinner = computed(() => this.m()?.winnerSide === 0 || this.m()?.winnerSide === 1);
 
-  ngOnDestroy(): void { this.stopped = true; if (this.timer) clearTimeout(this.timer); }
+  /** Tabs shown only when the data behind them exists. */
+  protected readonly sections = computed(() => {
+    const x = this.m();
+    const list: { key: Section; label: string }[] = [];
+    if (!x) return list;
+    if (x.status === 'live') list.push({ key: 'live', label: 'Live' });
+    list.push({ key: 'scorecard', label: 'Scorecard' });
+    if (x.scorecard.some((i) => i.commentary?.length)) list.push({ key: 'commentary', label: 'Commentary' });
+    list.push({ key: 'info', label: 'Match Info' });
+    if (x.playingXi?.some((t) => t.length)) list.push({ key: 'xi', label: 'Playing XI' });
+    return list;
+  });
+  /** The user's tab if it still exists (e.g. "Live" disappears when the match ends), else Live / Scorecard. */
+  protected readonly section = computed<Section>(() => {
+    const keys = this.sections().map((s) => s.key);
+    const p = this.picked();
+    if (p && keys.includes(p)) return p;
+    return keys.includes('live') ? 'live' : 'scorecard';
+  });
 
-  label(b: LiveBall): string {
-    if (b.wicket) return 'W';
-    const pre = b.extra === 'wide' ? 'wd' : b.extra === 'noball' ? 'nb' : b.extra === 'bye' ? 'b' : b.extra === 'legbye' ? 'lb' : '';
-    return pre ? `${b.runs || ''}${pre}` : String(b.runs);
+  protected readonly sides = computed(() => {
+    const x = this.m();
+    if (!x) return [];
+    const refs = [x.teamA, x.teamB];
+    const batting = x.status === 'live' ? x.live?.battingSide ?? null : null;
+    return [0, 1].map((idx) => ({
+      idx,
+      name: x.teams[idx],
+      short: this.shortName(refs[idx]?.short, x.teams[idx]),
+      logo: refs[idx]?.logo ?? null,
+      scores: teamScores(x.summary.scores, x.teams[idx]),
+      winner: x.winnerSide === idx,
+      batting: batting === idx,
+      dim: (this.hasWinner() && x.winnerSide !== idx) || (batting !== null && batting !== idx),
+    }));
+  });
+
+  /** Team-wise innings switcher: logo, short name, score, innings label. */
+  protected readonly inningsTabs = computed(() => {
+    const x = this.m();
+    if (!x) return [];
+    const sides = this.sides();
+    let superNo = 0;
+    return x.scorecard.map((inn, i) => {
+      const side = sides[inn.battingSide];
+      const isSuper = inn.kind === 'super';
+      if (isSuper) superNo++;
+      const nth = x.scorecard.slice(0, i + 1).filter((s) => s.battingSide === inn.battingSide && s.kind !== 'super').length;
+      return {
+        i, short: side?.short ?? '', logo: side?.logo ?? null, name: side?.name ?? '',
+        score: `${inn.runs}/${inn.wickets}`, overs: inn.overs,
+        label: isSuper ? (superNo > 1 ? `Super over ${superNo}` : 'Super over') : x.format === 'TEST' || nth > 1 ? `${this.ordinal(nth)} inns` : 'Innings',
+        live: x.status === 'live' && !inn.closed,
+      };
+    });
+  });
+
+  protected readonly badge = computed(() => ({
+    won: { label: 'Completed', cls: 'done' }, tied: { label: 'Tied', cls: 'tied' },
+    no_result: { label: 'No result', cls: 'nr' }, abandoned: { label: 'Abandoned', cls: 'nr' },
+    live: { label: 'Live', cls: 'live' },
+  })[this.m()?.outcome ?? 'won']);
+
+  ngOnInit(): void {
+    if (typeof matchMedia === 'function') {
+      this.mq = matchMedia(DESKTOP);
+      this.mq.addEventListener('change', this.onMq);
+    }
+    this.poll();
   }
 
-  econ(runs: number, overs: string): string {
-    const [o, b] = overs.split('.').map(Number);
-    const balls = o * 6 + (b || 0);
-    return balls ? (runs * 6 / balls).toFixed(2) : '-';
+  ngOnDestroy(): void {
+    this.stopped = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.mq?.removeEventListener('change', this.onMq);
+  }
+
+  protected retry(): void { this.failed.set(false); this.poll(); }
+  protected pickSection(s: Section): void { this.picked.set(s); }
+  protected pickInnings(i: number): void { this.userPickedInnings = true; this.tab.set(i); }
+
+  protected readonly econ = economy;
+  protected readonly sr = strikeRate;
+  protected extras(i: ScoreInnings): number { return i.extras.wides + i.extras.noballs + i.extras.byes + i.extras.legbyes + i.extras.penalty; }
+  protected share(a: number, b: number): number { return a + b ? (a * 100) / (a + b) : 50; }
+  protected ordinal(n: number): string { const s = ['th', 'st', 'nd', 'rd']; const v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+  protected photo(p: XiPlayer): string | null { return this.league.playerPhoto(p.photo); }
+  protected initials(name: string): string { return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?'; }
+  protected logoOf(i: number): string | null { const x = this.m(); return (i === 0 ? x?.teamA?.logo : x?.teamB?.logo) ?? null; }
+
+  private shortName(short: string | null | undefined, name: string | null | undefined): string {
+    if (short?.trim()) return short.trim().toUpperCase();
+    const words = (name ?? '').split(/\s+/).filter(Boolean);
+    if (words.length > 1) return words.map((w) => w[0]).join('').slice(0, 4).toUpperCase();
+    return (words[0] ?? '?').slice(0, 3).toUpperCase();
+  }
+
+  /** Playing XI members of the batting side who did not bat (closed innings only). */
+  protected didNotBat(inn: ScoreInnings): string[] {
+    const xi = this.m()?.playingXi?.[inn.battingSide as 0 | 1];
+    if (!xi || !inn.closed || inn.kind === 'super') return [];
+    const batted = new Set(inn.batting.map((b) => b.name));
+    return xi.filter((p) => !p.sub && !batted.has(p.name)).map((p) => p.name);
   }
 
   private poll(): void {
     this.league.liveMatch(this.id()).subscribe({
       next: (r) => {
         const first = !this.m();
+        this.failed.set(false);
+        // Only re-render when the scorer saved something new (no flicker between polls).
         if (first || this.m()!.version !== r.version) this.m.set(r);
-        if (first || r.status === 'live') this.tab.set(Math.max(0, r.scorecard.length - 1));
+        const latest = Math.max(0, r.scorecard.length - 1);
+        if (first) this.tab.set(latest);
+        else if (!this.userPickedInnings && r.status === 'live' && latest > this.tab()) this.tab.set(latest); // a new innings started
         this.schedule(r.status === 'live');
       },
-      error: (e) => { if (e?.status === 404) this.notFound.set(true); else this.schedule(true); },
+      error: (e) => {
+        if (e?.status === 404) { this.notFound.set(true); return; }
+        this.failed.set(true);
+        if (this.m()) this.schedule(this.m()!.status === 'live'); // a live view keeps retrying
+      },
     });
   }
 
+  /** Polls only while the match is live. */
   private schedule(live: boolean): void {
     if (this.stopped || !live) return;
     this.timer = setTimeout(() => this.poll(), document.hidden ? 15000 : 3000);

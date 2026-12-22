@@ -39,3 +39,43 @@
 }
 .stage-empty { text-align: center; padding: 5rem 1rem; color: #a9b8d0;
   .bi { font-size: 3.5rem; color: var(--npl-orange); } h2 { color: #fff; margin: 1rem 0 0.5rem; } }
+
+// Display sync status next to the page actions
+.sync { color: var(--npl-muted); white-space: nowrap; }
+.sync-error { color: var(--bs-danger); font-weight: 600; }
+.sync-ok { color: var(--npl-green-dark); }
+
+// Full-screen control bar (projected into the audience display; scales with the display font)
+.fs-bar { display: grid; gap: .55em; padding: .8em 1.4em 1em; background: rgba(4, 10, 22, .92); border-top: 2px solid rgba(244, 122, 32, .6); color: #fff; font-size: max(13px, .8em); }
+.fs-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5em .8em; }
+.fs-group { display: flex; align-items: center; gap: .35em; }
+.fs-spacer { flex: 1; }
+.fs-hint { color: #b6c3d8; font-weight: 600; }
+.fs-btn, .fs-team, .fs-select, .fs-bid, .fs-show {
+  min-height: 44px; border-radius: .55em; border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .1); color: #fff;
+  font: 600 1em Inter, system-ui, sans-serif; padding: .4em .9em; cursor: pointer;
+}
+.fs-btn:hover:not(:disabled), .fs-team:hover:not(:disabled) { background: rgba(255, 255, 255, .2); }
+.fs-btn:disabled, .fs-team:disabled { opacity: .4; cursor: not-allowed; }
+.fs-btn:focus-visible, .fs-team:focus-visible, .fs-select:focus-visible, .fs-bid:focus-visible { outline: 3px solid var(--npl-orange); outline-offset: 2px; }
+.fs-btn.ghost { background: transparent; }
+.fs-btn.sold { background: var(--npl-orange); border-color: transparent; font-weight: 800; letter-spacing: .04em; }
+.fs-btn.warn { background: rgba(211, 47, 47, .85); border-color: transparent; }
+.fs-bid { width: 7em; text-align: center; font-weight: 800; font-size: 1.15em; background: rgba(0, 0, 0, .35); }
+.fs-teams { display: flex; flex-wrap: wrap; gap: .35em; }
+.fs-team { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; padding: .3em .7em; font-weight: 800; }
+.fs-team small { font-weight: 500; font-size: .75em; color: #b6c3d8; }
+.fs-team.on { background: var(--npl-green); border-color: #fff; }
+.fs-team.on small { color: #fff; }
+.fs-select { max-width: 18em; background: rgba(0, 0, 0, .35); }
+.fs-select option { color: #000; }
+.fs-confirm { justify-content: center; font-size: 1.1em; }
+.fs-msg { margin: 0; padding: .45em .8em; border-radius: .5em; display: flex; align-items: center; gap: .5em; }
+.fs-msg.err { background: rgba(211, 47, 47, .25); color: #ffd0c9; }
+.fs-msg button { margin-left: auto; background: none; border: 0; color: inherit; font-size: 1.3em; cursor: pointer; }
+.fs-show { position: absolute; left: 1.2em; bottom: 1.2em; z-index: 6; background: rgba(6, 16, 31, .85); }
+.fs-label { font-weight: 700; display: inline-flex; flex-direction: column; line-height: 1.15; }
+.fs-label small { color: #ffd9bd; font-weight: 600; }
+.fs-next { font-size: 1.1em; }
+.fs-adjust summary { cursor: pointer; color: #b6c3d8; padding: .4em .2em; min-height: 44px; display: flex; align-items: center; }
+.fs-adjust[open] { display: flex; align-items: center; gap: .5em; }

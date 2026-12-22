@@ -81,7 +81,7 @@ class StatsController extends Controller
 
         // Appearances: the player was in a finished match's XI (engine id "p<id>" in setup.teams).
         // Fielding is not stored in the scorecard tables, so it is counted from the deliveries:
-        // catches (incl. caught & bowled) and stumpings credited to wicket.fielderId, normal innings only.
+        // catches (incl. caught & bowled), stumpings and run-outs credited to wicket.fielderId, normal innings only.
         $appearances = [];
         $fielding = [];
         foreach (DB::table('score_matches')->whereIn('id', $ids ?: [0])->whereNotNull('fixture_id')->pluck('state_json') as $json) {
@@ -99,12 +99,12 @@ class StatsController extends Controller
                 }
                 foreach (($inn->deliveries ?? []) as $d) {
                     $w = $d->wicket ?? null;
-                    if (!$w || !in_array($w->type ?? '', ['caught', 'stumped'], true)) {
+                    if (!$w || !in_array($w->type ?? '', ['caught', 'stumped', 'run out'], true)) {
                         continue;
                     }
                     $fid = \App\Support\Scoring\ScorecardBuilder::playerIdOf($w->fielderId ?? null);
                     if ($fid) {
-                        $key = $w->type === 'caught' ? 'catches' : 'stumpings';
+                        $key = ['caught' => 'catches', 'stumped' => 'stumpings', 'run out' => 'run_outs'][$w->type];
                         $fielding[$fid][$key] = ($fielding[$fid][$key] ?? 0) + 1;
                     }
                 }
@@ -156,6 +156,7 @@ class StatsController extends Controller
                 'fielding' => [
                     'catches' => (int) ($fielding[$p->id]['catches'] ?? 0),
                     'stumpings' => (int) ($fielding[$p->id]['stumpings'] ?? 0),
+                    'run_outs' => (int) ($fielding[$p->id]['run_outs'] ?? 0),
                     'dismissals' => (int) (($fielding[$p->id]['catches'] ?? 0) + ($fielding[$p->id]['stumpings'] ?? 0)),
                 ],
             ];

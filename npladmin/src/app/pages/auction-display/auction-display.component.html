@@ -1,0 +1,155 @@
+<div class="ad" [attr.data-phase]="phase()">
+  <div class="bg" aria-hidden="true"></div>
+
+  <header class="top">
+    <img class="brand" src="assets/img/npl-logo.png" alt="" width="64" height="64">
+    <div class="tour">
+      <strong>{{ title() }}</strong>
+      @if (season()) { <span>Season {{ season() }}</span> }
+    </div>
+    <span class="live-pill"><span class="dot" aria-hidden="true"></span> Live auction</span>
+    <span class="conn" [class.down]="feed.status() === 'reconnecting'" role="status">
+      @switch (feed.status()) {
+        @case ('reconnecting') { <i class="bi bi-wifi-off" aria-hidden="true"></i> Reconnecting… }
+        @case ('connecting') { Connecting… }
+        @default { <span class="visually-hidden">Connected</span> }
+      }
+    </span>
+  </header>
+
+  <main class="stage" aria-live="polite">
+    @if (!s()) {
+      <div class="loading"><span class="spinner-border" aria-hidden="true"></span><span class="visually-hidden">Loading auction…</span></div>
+    } @else if (phase() === 'idle' || !player()) {
+      <!-- Waiting screen -->
+      <section class="waiting">
+        <img class="big-logo" src="assets/img/npl-logo.png" alt="">
+        <p class="eyebrow">{{ title() }}@if (season()) { · Season {{ season() }} }</p>
+        @switch (s()!.session) {
+          @case ('completed') { <h1>Auction complete</h1><p class="wait-msg">Thank you for watching</p> }
+          @case ('not_started') { <h1>Live Auction</h1><p class="wait-msg">The auction starts soon</p> }
+          @default { <h1>Live Auction</h1><p class="wait-msg"><span class="pulse" aria-hidden="true"></span> Waiting for the next player</p> }
+        }
+        <div class="totals">
+          <div class="tot"><b>{{ s()!.totals.registered | number }}</b><span>Registered players</span></div>
+          <div class="tot sold"><b>{{ s()!.totals.sold | number }}</b><span>Sold</span></div>
+          <div class="tot unsold"><b>{{ s()!.totals.unsold | number }}</b><span>Unsold</span></div>
+          <div class="tot left"><b>{{ s()!.totals.remaining | number }}</b><span>Remaining</span></div>
+        </div>
+      </section>
+    } @else {
+      @let p = player()!;
+      @for (key of [p.id + phase()]; track key) {
+        @if (phase() === 'bidding') {
+          <!-- Player on the block -->
+          <section class="block">
+            <figure class="photo">
+              @if (photoUrl(p); as src) {
+                <img [src]="src" [alt]="p.name" (error)="markFailed('p' + p.photo)">
+              } @else {
+                <svg class="silhouette" viewBox="0 0 100 120" aria-hidden="true"><circle cx="50" cy="38" r="22"/><path d="M8 120c2-30 20-46 42-46s40 16 42 46z"/></svg>
+              }
+              @if (p.registrationNo) { <figcaption>{{ p.registrationNo }}</figcaption> }
+            </figure>
+
+            <div class="details">
+              <span class="tag" [class.re]="p.reauction">{{ p.reauction ? 'Re-auction' : 'On the block' }}</span>
+              <h1 class="pname">{{ p.name }}</h1>
+              @if (chips().length) {
+                <ul class="chips">@for (c of chips(); track c) { <li>{{ c }}</li> }</ul>
+              }
+              <div class="stats">
+                <div class="stat wide">
+                  <span>Previous team</span>
+                  <b class="txt">{{ p.previousTeam || '—' }}</b>
+                  @if (p.previousTournament) { <small>{{ p.previousTournament }}</small> }
+                </div>
+                <div class="stat"><span>Runs</span><b>{{ p.prevRuns ?? '—' }}</b><small>Previous season</small></div>
+                <div class="stat"><span>Wickets</span><b>{{ p.prevWickets ?? '—' }}</b><small>Previous season</small></div>
+                @if (p.prevMatches !== null) { <div class="stat"><span>Matches</span><b>{{ p.prevMatches }}</b><small>Previous season</small></div> }
+              </div>
+            </div>
+
+            <aside class="bid">
+              <span class="lbl">Current bid</span>
+              @for (k of [bumpKey()]; track k) {
+                <div class="amount" [class.bump]="k > 0">{{ (tweenBid() ?? s()!.bid ?? 0) | number }}<small>pts</small></div>
+              }
+              <span class="base">Base price <b>{{ p.basePrice | number }}</b></span>
+              @if (team(); as t) {
+                @for (tk of [t.id]; track tk) {
+                  <div class="leader">
+                    <span class="crest">
+                      @if (logoUrl(t.logo); as src) { <img [src]="src" alt="" (error)="markFailed('l' + t.logo)"> } @else { {{ (t.short || initials(t.name)).toUpperCase() }} }
+                    </span>
+                    <span class="min-w-0"><small>Highest bid</small><b>{{ t.name }}</b></span>
+                  </div>
+                }
+              } @else {
+                <div class="leader none"><span>Waiting for the first bid</span></div>
+              }
+            </aside>
+          </section>
+        } @else {
+          <!-- SOLD / UNSOLD: stays until the next player is put up -->
+          <section class="result" [class.is-sold]="phase() === 'sold'" [class.is-unsold]="phase() === 'unsold'">
+            @if (phase() === 'sold') {
+              <div class="confetti" aria-hidden="true">
+                @for (c of confetti; track $index) {
+                  <i [style.left.%]="c.x" [style.background]="c.color" [style.width.em]="c.w" [style.animation-delay.s]="c.delay"
+                     [style.animation-duration.s]="c.dur" [style.--r]="c.rot + 'deg'"></i>
+                }
+              </div>
+              <div class="rays" aria-hidden="true"></div>
+            }
+            <figure class="photo">
+              @if (photoUrl(p); as src) {
+                <img [src]="src" [alt]="p.name" (error)="markFailed('p' + p.photo)">
+              } @else {
+                <svg class="silhouette" viewBox="0 0 100 120" aria-hidden="true"><circle cx="50" cy="38" r="22"/><path d="M8 120c2-30 20-46 42-46s40 16 42 46z"/></svg>
+              }
+              @if (p.registrationNo) { <figcaption>{{ p.registrationNo }}</figcaption> }
+            </figure>
+            <div class="res-body">
+              <div class="stamp">{{ phase() === 'sold' ? 'Sold' : 'Unsold' }}</div>
+              <h1 class="pname">{{ p.name }}</h1>
+              @if (phase() === 'sold') {
+                @if (team(); as t) {
+                  <div class="buyer">
+                    <span class="crest xl">
+                      @if (logoUrl(t.logo); as src) { <img [src]="src" alt="" (error)="markFailed('l' + t.logo)"> } @else { {{ (t.short || initials(t.name)).toUpperCase() }} }
+                    </span>
+                    <span class="min-w-0"><small>Sold to</small><b>{{ t.name }}</b></span>
+                  </div>
+                }
+                <div class="final"><small>Final price</small><b>{{ s()!.bid | number }}<span>pts</span></b></div>
+              } @else {
+                <p class="unsold-note">No team bid for this player</p>
+                <div class="final muted"><small>Base price</small><b>{{ p.basePrice | number }}<span>pts</span></b></div>
+              }
+            </div>
+          </section>
+        }
+      }
+    }
+  </main>
+
+  <!-- Admin controls (only passed in by the Auction page's full-screen view; the public display has none) -->
+  <ng-content />
+
+  @if (s()?.paused) {
+    <div class="paused" role="status"><div><i class="bi bi-pause-circle" aria-hidden="true"></i><h2>Auction paused</h2><p>We'll be back shortly</p></div></div>
+  }
+
+  <div class="controls" [class.show]="controlsShown()">
+    @if (fsSupported) {
+      <button type="button" (click)="toggleFullscreen()" [attr.aria-label]="fullscreen() ? 'Exit full screen' : 'Full screen'">
+        <i class="bi" [class.bi-fullscreen-exit]="fullscreen()" [class.bi-arrows-fullscreen]="!fullscreen()" aria-hidden="true"></i>
+        <span>{{ fullscreen() ? 'Exit full screen' : 'Full screen' }}</span>
+      </button>
+    }
+    @if (embedded()) {
+      <button type="button" (click)="close()"><i class="bi bi-x-lg" aria-hidden="true"></i><span>Back to auction</span></button>
+    }
+  </div>
+</div>

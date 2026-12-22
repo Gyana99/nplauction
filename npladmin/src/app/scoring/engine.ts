@@ -26,7 +26,7 @@ export const oversText = (balls: number): string => `${Math.floor(balls / 6)}.${
 /** Dismissals that credit the bowler. */
 const BOWLER_CREDIT: DismissalType[] = ['bowled', 'caught', 'lbw', 'stumped', 'hit wicket'];
 /** Dismissals where the striker is always the batter who is out. */
-export const STRIKER_ONLY: DismissalType[] = ['bowled', 'caught', 'lbw', 'stumped', 'hit wicket'];
+export const STRIKER_ONLY: DismissalType[] = ['bowled', 'caught', 'lbw', 'stumped', 'hit wicket', 'hit the ball twice'];
 
 export function current(s: MatchState): Innings | undefined {
   return s.innings[s.innings.length - 1];
@@ -96,19 +96,32 @@ export function freeHitActive(s: MatchState, inn: Innings): boolean {
   return false;
 }
 
-/** Which dismissals are possible on this delivery (ICC Laws 31-40 / playing conditions). */
+/**
+ * Which dismissals are possible on this delivery (MCC Laws 21.18, 22.5, 31-40).
+ *  - Wide: stumped, hit wicket, run out, obstructing (the ball was not hit, so not hit the ball twice).
+ *  - No-ball: only hit the ball twice, obstructing the field or run out.
+ *  - Bye / leg bye with runs: run out or obstructing (a bowled / caught / lbw / stumped ball is scored as a normal ball).
+ *  - Free hit (playing condition): only the ways a batter can be out off a no-ball, so never stumped or hit wicket off a wide.
+ */
 export function allowedDismissals(extra: ExtraType, freeHit: boolean): DismissalType[] {
-  if (freeHit) return ['run out', 'obstructing the field'];
+  let list: DismissalType[];
   switch (extra) {
     case 'none':
-      return ['bowled', 'caught', 'lbw', 'run out', 'stumped', 'hit wicket', 'obstructing the field'];
+      list = ['bowled', 'caught', 'lbw', 'run out', 'stumped', 'hit wicket', 'obstructing the field', 'hit the ball twice'];
+      break;
     case 'wide':
-      return ['run out', 'stumped', 'hit wicket', 'obstructing the field'];
+      list = ['run out', 'stumped', 'hit wicket', 'obstructing the field'];
+      break;
     case 'noball':
+      list = ['run out', 'obstructing the field', 'hit the ball twice'];
+      break;
     case 'bye':
     case 'legbye':
-      return ['run out', 'obstructing the field'];
+      list = ['run out', 'obstructing the field'];
+      break;
   }
+  if (freeHit) list = list.filter((t) => t === 'run out' || t === 'obstructing the field' || t === 'hit the ball twice');
+  return list;
 }
 
 export interface Restriction {
@@ -302,7 +315,14 @@ export function recordBall(s: MatchState, input: BallInput): string | null {
   const { extra, runs } = input;
   if (!Number.isInteger(runs) || runs < 0 || runs > 7) return 'Invalid number of runs.';
   if (input.boundary && runs !== 4 && runs !== 6) return 'A boundary must be 4 or 6 runs.';
+  if (extra === 'wide' && input.boundary && runs !== 4) return 'A wide can only reach the boundary for 4 (5 wides in all).';
+  if (extra === 'wide' && input.runsSource && input.runsSource !== 'bat') return 'Runs off a wide are all wides. They cannot be byes or leg byes.';
+  if (extra !== 'noball' && input.runsSource && input.runsSource !== 'bat') return 'Only a no-ball can be combined with byes or leg byes.';
   if (input.wicket && input.boundary) return 'A boundary and a wicket cannot be recorded on the same ball.';
+  // A six needs the ball to be hit by the bat (Law 19.7): never off byes, leg byes or a wide.
+  const fromBat = extra === 'none' || (extra === 'noball' && (input.runsSource ?? 'bat') === 'bat');
+  if (input.boundary && runs === 6 && !fromBat) return 'Only runs off the bat can be a six. Byes and leg byes can reach the boundary for 4.';
+  if ((extra === 'bye' || extra === 'legbye') && runs === 0 && !input.wicket) return `Enter the ${extra === 'bye' ? 'byes' : 'leg byes'} run (at least 1). A ball with no runs is a dot ball.`;
 
   const freeHit = freeHitActive(s, inn);
   const err = validateWicket(inn, input, freeHit);
@@ -366,6 +386,66 @@ export function recordBall(s: MatchState, input: BallInput): string | null {
   }
 
   checkClose(s, inn);
+  return null;
+}
+
+/** The BallInput that would record delivery d again (used to replay an innings after an edit). */
+function inputOf(d: Delivery): BallInput {
+  const input: BallInput = { extra: d.extra, runs: d.runs, boundary: d.boundary };
+  if (d.extra === 'noball') input.runsSource = d.runsSource === 'wide' ? 'bat' : d.runsSource;
+  if (d.wicket) input.wicket = { type: d.wicket.type, playerOutId: d.wicket.playerOutId, fielderId: d.wicket.fielderId };
+  return input;
+}
+
+/**
+ * Edit a delivery of the innings in progress (score correction). The ball keeps its batters, bowler and
+ * any wicket; its runs / extra type change. Every later ball is replayed through recordBall, so all totals,
+ * strike, free hits, overs and dismissal rules are checked again. A legal ball must stay legal (and a wide /
+ * no-ball must stay a wide / no-ball) so the overs do not move; use Undo for that.
+ */
+export function editBall(s: MatchState, seq: number, input: BallInput): string | null {
+  const inn = current(s);
+  if (!inn || inn.closed || s.phase !== 'live') return 'Only balls of the innings in progress can be edited.';
+  const old = inn.deliveries[seq];
+  if (!old || old.kind !== 'ball') return 'Pick a ball to edit.';
+  const legal = input.extra !== 'wide' && input.extra !== 'noball';
+  if (legal !== old.legal) {
+    return old.legal ? 'A legal ball cannot be changed into a wide or no-ball here (it would move the overs). Use Undo instead.' : 'A wide or no-ball can only be changed into a wide or no-ball here. Use Undo instead.';
+  }
+  const edited: BallInput = { ...input, wicket: old.wicket ? { type: old.wicket.type, playerOutId: old.wicket.playerOutId, fielderId: old.wicket.fielderId } : undefined };
+  const later = inn.deliveries.slice(seq);
+  const keep = { striker: inn.striker, nonStriker: inn.nonStriker, bowler: inn.bowler };
+  inn.deliveries = inn.deliveries.slice(0, seq);
+
+  for (let k = 0; k < later.length; k++) {
+    const d = later[k];
+    inn.striker = d.striker || null;
+    inn.nonStriker = d.nonStriker || null;
+    inn.bowler = d.bowler || null;
+    if (k > 0 && (inn.closed || s.phase !== 'live')) return 'This change ends the innings before the later balls. Undo the later balls first.';
+    if (d.kind === 'ball') {
+      const err = recordBall(s, k === 0 ? edited : inputOf(d));
+      if (err) return k === 0 ? err : `This change makes a later ball invalid (ball ${d.seq + 1}: ${err}) Undo the later balls first.`;
+    } else {
+      inn.deliveries.push({ ...d, seq: inn.deliveries.length, over: Math.floor(legalBalls(inn) / 6) });
+      if (d.wicket && (d.wicket.type === 'retired hurt' || d.wicket.type === 'retired out')) {
+        if (inn.striker === d.wicket.playerOutId) inn.striker = null;
+        else if (inn.nonStriker === d.wicket.playerOutId) inn.nonStriker = null;
+      }
+      checkClose(s, inn);
+    }
+    inn.deliveries[inn.deliveries.length - 1].day = d.day;
+  }
+  if (inn.closed || s.phase !== 'live') return null; // e.g. the edit completed the chase on the last ball
+
+  // Batters / bowler chosen after the last ball (new batter, next over's bowler) stay as they were.
+  const out = dismissedIds(inn);
+  for (const id of [keep.striker, keep.nonStriker]) {
+    if (!id || id === inn.striker || id === inn.nonStriker || out.has(id)) continue;
+    if (!inn.striker) inn.striker = id;
+    else if (!inn.nonStriker) inn.nonStriker = id;
+  }
+  if (!inn.bowler && keep.bowler && legalBalls(inn) % 6 === 0) inn.bowler = keep.bowler;
   return null;
 }
 
@@ -737,6 +817,9 @@ export function summarize(s: MatchState, inn: Innings): InningsSummary {
       if (d.wicket.type === 'retired hurt') {
         out.retiredHurt = true;
         out.howOut = 'retired hurt';
+        // A new partnership starts when a batter retires (it is not a wicket, so no fall of wicket).
+        partRuns = 0;
+        partBalls = 0;
       } else {
         wickets++;
         out.out = true;
@@ -797,15 +880,20 @@ export function summarize(s: MatchState, inn: Innings): InningsSummary {
   };
 }
 
-/** Short label for a delivery chip: 0, 1, 4, W, Wd, Nb+2, 1Lb ... */
+/** Short label for a delivery chip: 0, 1, 4, W, W+1, 1WD, 3WD, W+2WD, Nb+2, 1Lb ... */
 export function chipText(d: Delivery): string {
   if (d.wicket && d.wicket.type !== 'retired hurt') {
-    const base = d.extra === 'wide' ? 'Wd' : d.extra === 'noball' ? 'Nb' : '';
-    return `${base}W`;
+    // Runs or extras on a wicket ball (e.g. run out going for the 2nd): W+1, W+1WD, W+Nb+1.
+    const rest = runsText(d);
+    return rest === '0' ? 'W' : `W+${rest}`;
   }
+  return runsText(d);
+}
+
+function runsText(d: Delivery): string {
   switch (d.extra) {
     case 'wide':
-      return d.runs ? `Wd+${d.runs}` : 'Wd';
+      return `${d.totalRuns}WD`; // all wide runs: 1 penalty + runs run (5WD = wide to the boundary)
     case 'noball':
       return d.runs ? `Nb+${d.runs}` : 'Nb';
     case 'bye':
@@ -848,8 +936,9 @@ export function matchSummary(s: MatchState): MatchSummary {
 /** CSS class for one delivery in the over row: dot, run, four, six, wicket or extra. */
 export function ballClass(d: Delivery): string {
   if (d.wicket && d.wicket.type !== 'retired hurt') return 'wicket';
-  if (d.boundary && d.runs === 6) return 'six';
-  if (d.boundary && d.runs === 4) return 'four';
+  const offBat = d.runsSource === 'bat';
+  if (d.boundary && offBat && d.runs === 6) return 'six';
+  if (d.boundary && offBat && d.runs === 4) return 'four';
   if (d.extra !== 'none') return 'extra';
   return d.totalRuns === 0 ? 'dot' : 'run';
 }

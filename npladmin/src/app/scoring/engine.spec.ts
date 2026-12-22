@@ -1,5 +1,6 @@
 import {
   allowedDismissals,
+  chipText,
   closeDay,
   current,
   eligibleBatters,
@@ -105,7 +106,7 @@ describe('engine - basics', () => {
     expect(recordBall(s, { extra: 'none', runs: 0, wicket: { type: 'bowled', playerOutId: '0-0' } })).toMatch(/not allowed/);
     ball(s, { runs: 2 }); // free hit used up
     expect(freeHitActive(s, current(s)!)).toBe(false);
-    expect(allowedDismissals('noball', false)).toEqual(['run out', 'obstructing the field']);
+    expect(allowedDismissals('noball', false)).toEqual(['run out', 'obstructing the field', 'hit the ball twice']); // Law 21.18
   });
 
   it('batter credited with bat runs off a no-ball; byes off a no-ball are extras', () => {
@@ -404,5 +405,100 @@ describe('engine - match summary for the match list', () => {
     const sum = matchSummary(s);
     expect(sum.scores.map((x) => x.current)).toEqual([false, false]);
     expect(sum.scores.map((x) => x.runs)).toEqual([6, 0]);
+  });
+});
+
+describe('engine - wides (MCC Law 22) and no-balls (Law 21)', () => {
+  function live(): MatchState {
+    const s = newMatch(setup());
+    openInnings(s);
+    return s;
+  }
+
+  for (const [runs, boundary, label] of [[0, false, '1WD'], [1, false, '2WD'], [2, false, '3WD'], [3, false, '4WD'], [4, true, '5WD']] as const) {
+    it(`wide + ${boundary ? 'boundary' : runs} = ${label}`, () => {
+      const s = live();
+      ball(s, { extra: 'wide', runs, boundary });
+      const inn = current(s)!;
+      const sm = summarize(s, inn);
+      const total = 1 + runs;
+      expect(chipText(inn.deliveries[0])).toBe(label);
+      expect(sm.runs).toBe(total);
+      expect(sm.extras.wides).toBe(total);
+      expect(sm.extras.byes + sm.extras.legbyes).toBe(0);
+      expect(sm.legalBalls).toBe(0);
+      const striker = sm.batters.find((b) => b.id === '0-0')!;
+      expect(striker.runs).toBe(0);
+      expect(striker.balls).toBe(0);
+      expect(sm.bowlers[0].runs).toBe(total);
+      expect(sm.bowlers[0].balls).toBe(0);
+      // Odd runs completed: batters cross. A boundary does not change ends.
+      expect(inn.striker).toBe(runs % 2 === 1 && !boundary ? '0-1' : '0-0');
+    });
+  }
+
+  it('wide to the boundary must be 4 and cannot be byes / leg byes', () => {
+    const s = live();
+    expect(recordBall(s, { extra: 'wide', runs: 6, boundary: true })).toContain('boundary for 4');
+    expect(recordBall(s, { extra: 'wide', runs: 2, runsSource: 'legbye' })).toContain('all wides');
+    expect(recordBall(s, { extra: 'wide', runs: 2, runsSource: 'bye' })).toContain('all wides');
+    expect(recordBall(s, { extra: 'bye', runs: 2, runsSource: 'legbye' })).toContain('Only a no-ball');
+    expect(current(s)!.deliveries.length).toBe(0);
+  });
+
+  it('stumped off a wide: 1 wide, wicket to the bowler, no ball faced', () => {
+    const s = live();
+    ball(s, { extra: 'wide', runs: 0, wicket: { type: 'stumped', playerOutId: '0-0', fielderId: '1-5' } });
+    const inn = current(s)!;
+    const sm = summarize(s, inn);
+    expect(chipText(inn.deliveries[0])).toBe('W+1WD');
+    expect(sm.runs).toBe(1);
+    expect(sm.wickets).toBe(1);
+    expect(sm.bowlers[0].wickets).toBe(1);
+    expect(sm.legalBalls).toBe(0);
+    expect(inn.striker).toBeNull();
+    expect(recordBall(s, { extra: 'wide', runs: 1, wicket: { type: 'stumped', playerOutId: '0-1', fielderId: '1-5' } })).not.toBeNull();
+  });
+
+  it('run out off a wide after 1 run: 2 wides, no bowler wicket, batters crossed', () => {
+    const s = live();
+    ball(s, { extra: 'wide', runs: 1, wicket: { type: 'run out', playerOutId: '0-0', fielderId: '1-3' } });
+    const inn = current(s)!;
+    const sm = summarize(s, inn);
+    expect(chipText(inn.deliveries[0])).toBe('W+2WD');
+    expect(sm.runs).toBe(2);
+    expect(sm.extras.wides).toBe(2);
+    expect(sm.bowlers[0].wickets).toBe(0);
+    // Batters crossed (1 run), then 0-0 was run out at the non-striker's end.
+    expect(inn.striker).toBe('0-1');
+    expect(inn.nonStriker).toBeNull();
+  });
+
+  it('a wide does not use up a ball of the over', () => {
+    const s = live();
+    for (let i = 0; i < 5; i++) ball(s);
+    ball(s, { extra: 'wide', runs: 2 });
+    expect(current(s)!.bowler).not.toBeNull();
+    ball(s);
+    expect(current(s)!.bowler).toBeNull();
+    expect(summarize(s, current(s)!).overs).toBe('1.0');
+  });
+
+  it('no-ball + 2 byes = 3, + 2 leg byes = 3, + 4 off the bat = 5', () => {
+    const s = live();
+    ball(s, { extra: 'noball', runs: 2, runsSource: 'bye' });
+    ball(s, { extra: 'noball', runs: 2, runsSource: 'legbye' });
+    ball(s, { extra: 'noball', runs: 4, runsSource: 'bat', boundary: true });
+    const sm = summarize(s, current(s)!);
+    expect(sm.runs).toBe(11);
+    expect(sm.extras.noballs).toBe(3);
+    expect(sm.extras.byes).toBe(2);
+    expect(sm.extras.legbyes).toBe(2);
+    expect(sm.bowlers[0].runs).toBe(1 + 1 + 5);
+    const striker = sm.batters.find((b) => b.id === '0-0')!;
+    expect(striker.runs).toBe(4);
+    expect(striker.fours).toBe(1);
+    expect(striker.balls).toBe(3);
+    expect(sm.legalBalls).toBe(0);
   });
 });

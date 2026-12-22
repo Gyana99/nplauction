@@ -19,7 +19,7 @@
 .over-no { font-family: $npl-font-display; font-weight: 800; font-size: 1.15rem; text-transform: uppercase; }
 .balls { display: flex; flex-wrap: wrap; gap: 0.45rem; list-style: none; margin: 0; padding: 0; }
 .ball {
-  display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 0.4rem; border-radius: 999px;
+  display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 0.4rem; border-radius: 999px; white-space: nowrap;
   border: 2px solid var(--npl-muted); font-family: $npl-font-display; font-weight: 800; font-size: 0.95rem;
   &.run { background: $npl-navy-800; border-color: $npl-navy-800; color: #fff; }
   &.four { background: $npl-green-500; border-color: $npl-green-500; color: #fff; }
@@ -103,3 +103,30 @@
 }
 .form-dot { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; font-size: 0.7rem; font-weight: 700; color: #fff; margin-right: 0.15rem;
   &.W { background: $npl-green-500; } &.L { background: $danger; } &.T { background: $npl-gold-500; color: $npl-navy-950; } &.N { background: $npl-muted; } }
+
+// ---------- Wide ball popup ----------
+.wide-pop {
+  .wp-note { font-size: 0.85rem; color: var(--npl-muted); margin: 0 0 0.75rem; }
+  .wp-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+  .wp-key {
+    min-height: 56px; border: 2px solid transparent; border-radius: $npl-radius; background: $npl-navy-700; color: #fff;
+    font-family: $npl-font-display; font-weight: 800; font-size: 1.6rem; line-height: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.3rem;
+    small { font-family: $npl-font-body; font-size: 0.65rem; font-weight: 500; opacity: 0.85; margin-top: 0.15rem; }
+    &.four { background: $npl-green-500; }
+    &.on { background: $npl-orange-500; border-color: $npl-orange-600; }
+    &:active { transform: translateY(1px); }
+  }
+  .wp-check { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; min-height: 44px; cursor: pointer;
+    .form-check-input { width: 1.4rem; height: 1.4rem; margin: 0; } }
+  .wp-total {
+    display: flex; align-items: center; gap: 0.75rem; margin-top: 0.9rem; padding: 0.75rem; border-radius: $npl-radius;
+    background: rgba($npl-orange-500, 0.08); border: 1px solid rgba($npl-orange-500, 0.35);
+    .ball { flex: 0 0 auto; min-width: 52px; height: 52px; font-size: 1.15rem; }
+    strong { font-family: $npl-font-display; font-size: 1.25rem; text-transform: uppercase; }
+  }
+}
+@media (max-width: 359.98px) { .wide-pop .wp-key { min-height: 50px; font-size: 1.35rem; } }
+:where(.wide-pop) button.ball { background: transparent; cursor: pointer; }
+.wide-pop button.ball.picked { outline: 3px solid $npl-orange-500; outline-offset: 2px; }
+.wide-pop .wp-key.six { background: $npl-gold-500; color: $npl-navy-950; }

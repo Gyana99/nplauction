@@ -1,0 +1,330 @@
+<!-- Compact match header (navy band, like every inner page) -->
+<section class="mh" [class.is-live]="isLive()">
+  <div class="container-xxl px-3 px-md-4">
+    <div class="mh-top">
+      @if (toCompleted()) {
+        <a class="mh-back" routerLink="/live" [queryParams]="{ tab: 'completed' }"><i class="bi bi-arrow-left" aria-hidden="true"></i> Match history</a>
+      } @else {
+        <a class="mh-back" routerLink="/live"><i class="bi bi-arrow-left" aria-hidden="true"></i> Live matches</a>
+      }
+      @if (m()) {
+        @if (isLive()) { <span class="pill live" role="status"><span class="pulse" aria-hidden="true"></span> LIVE</span> }
+        @else { <span class="pill" [class]="badge().cls">{{ badge().label }}</span> }
+      }
+    </div>
+
+    @if (m()) {
+      @let x = m()!;
+      <h1 class="mh-title">
+        <span class="tour">{{ tournament() }}</span>
+        <span class="meta">@if (x.matchNo) { Match {{ x.matchNo }} · }{{ x.stage || x.format }}@if (date(); as d) { · {{ d | date: 'd MMM y' }} }</span>
+        <span class="visually-hidden">: {{ x.title }}</span>
+      </h1>
+
+      <div class="mh-teams">
+        @for (side of sides(); track side.idx) {
+          <div class="mt" [class.r]="side.idx === 1" [class.win]="side.winner" [class.dim]="side.dim">
+            <app-team-crest [logo]="side.logo" [name]="side.name" [short]="side.short" size="2.5rem" />
+            <div class="mt-txt">
+              <div class="mt-name">
+                <span class="full">{{ side.name }}</span><span class="short" [attr.title]="side.name">{{ side.short }}</span>
+                @if (side.winner) { <i class="bi bi-trophy-fill trophy" aria-label="winner"></i> }
+                @if (side.batting) { <i class="bi bi-circle-fill bat-dot" aria-label="batting"></i> }
+              </div>
+              <div class="mt-score">
+                @for (s of side.scores; track $index; let last = $last) {
+                  <span class="sc-run">{{ s.runs }}/{{ s.wickets }}</span><small>({{ s.overs }})</small>@if (!last) { <span class="amp">&amp;</span> }
+                } @empty { <small class="ytb">Yet to bat</small> }
+              </div>
+            </div>
+          </div>
+          @if (side.idx === 0) { <span class="vs" aria-hidden="true">vs</span> }
+        }
+      </div>
+
+      @if (superOvers().length) {
+        <p class="mh-line so"><i class="bi bi-lightning-charge-fill" aria-hidden="true"></i> Super over:
+          @for (s of superOvers(); track $index; let last = $last) { {{ s.team }} {{ s.runs }}/{{ s.wickets }}@if (!last) { · } }</p>
+      }
+
+      @if (isLive() && x.live) {
+        @let l = x.live;
+        @if (l.target && l.runsNeeded) {
+          <p class="mh-line need">{{ x.teams[l.battingSide] }} need {{ l.runsNeeded }} run{{ l.runsNeeded === 1 ? '' : 's' }}@if (l.ballsRemaining !== null) { from {{ l.ballsRemaining }} ball{{ l.ballsRemaining === 1 ? '' : 's' }} }</p>
+        } @else if (l.pending) {
+          <p class="mh-line need">Innings break</p>
+        } @else if (toss()) {
+          <p class="mh-line muted">{{ toss() }}</p>
+        }
+        <div class="mh-stats">
+          <span><abbr title="Current run rate">CRR</abbr><b>{{ l.currentRunRate | number: '1.2-2' }}</b></span>
+          @if (l.requiredRunRate !== null) { <span><abbr title="Required run rate">RRR</abbr><b>{{ l.requiredRunRate | number: '1.2-2' }}</b></span> }
+          @if (l.target) { <span>Target<b>{{ l.target }}</b></span> }
+          @if (l.ballsRemaining !== null) { <span>Balls left<b>{{ l.ballsRemaining }}</b></span> }
+        </div>
+      } @else {
+        <p class="mh-line result" [class.neutral]="!hasWinner()">{{ x.result || 'Result not recorded' }}</p>
+        @if (toss()) { <p class="mh-line muted small-line"><i class="bi bi-coin" aria-hidden="true"></i> {{ toss() }}</p> }
+      }
+    } @else if (!notFound() && !failed()) {
+      <div class="mh-skel" aria-hidden="true"><span></span><span></span><span></span></div>
+    }
+  </div>
+</section>
+
+@if (m() && sections().length > 1) {
+  <nav class="tabs-bar" aria-label="Match sections">
+    <div class="container-xxl px-3 px-md-4">
+      <div class="tabs" role="tablist">
+        @for (t of sections(); track t.key) {
+          <button type="button" role="tab" class="tab" [class.active]="section() === t.key" [attr.aria-selected]="section() === t.key" (click)="pickSection(t.key)">
+            @if (t.key === 'live') { <span class="dot" aria-hidden="true"></span> }{{ t.label }}
+          </button>
+        }
+      </div>
+    </div>
+  </nav>
+}
+
+<section class="body">
+  <div class="container-xxl px-3 px-md-4">
+    @if (notFound()) {
+      <app-empty-state icon="bi-question-circle" title="Match not found" message="It may have been removed, or the link is wrong.">
+        <a class="btn btn-primary" routerLink="/live" [queryParams]="{ tab: 'completed' }">Match history</a>
+      </app-empty-state>
+    } @else if (failed() && !m()) {
+      <app-empty-state icon="bi-wifi-off" title="Couldn't load this match" message="Check your connection and try again.">
+        <button type="button" class="btn btn-primary btn-icon" (click)="retry()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Retry</button>
+      </app-empty-state>
+    } @else if (m()) {
+      @let x = m()!;
+      @if (failed()) { <p class="conn small"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Connection problem — showing the last update. Retrying…</p> }
+
+      <!-- Completed highlights: above the tabs content on phones / tablets, in the side column on desktop -->
+      @if (!desktop() && (x.bestBatsman || x.bestBowler)) {
+        <ng-container [ngTemplateOutlet]="highlights" />
+      }
+
+      <div class="layout">
+        <div class="main">
+          @switch (section()) {
+            <!-- ================= LIVE ================= -->
+            @case ('live') {
+              @if (x.live; as l) {
+                <div class="card-x">
+                  <div class="card-h"><span>Batting</span>@if (l.partnership; as p) { <span class="ps">Partnership <b>{{ p.runs }}</b> ({{ p.balls }})</span> }</div>
+                  <table class="st">
+                    <thead><tr><th scope="col">Batsman</th><th scope="col">R</th><th scope="col">B</th><th scope="col">4s</th><th scope="col">6s</th><th scope="col">SR</th></tr></thead>
+                    <tbody>
+                      @for (b of [l.striker, l.nonStriker]; track $index; let first = $first) {
+                        @if (b) {
+                          <tr [class.striker]="first">
+                            <th scope="row"><span class="nm">{{ b.name }}@if (first) { <i class="bi bi-circle-fill strike" aria-label="on strike"></i> }</span></th>
+                            <td class="b">{{ b.runs }}</td><td>{{ b.balls }}</td><td>{{ b.fours }}</td><td>{{ b.sixes }}</td><td>{{ sr(b.runs, b.balls) }}</td>
+                          </tr>
+                        }
+                      }
+                      @if (!l.striker && !l.nonStriker) { <tr><td colspan="6" class="empty">Waiting for the next batter.</td></tr> }
+                    </tbody>
+                  </table>
+                  <div class="card-h sub"><span>Bowling</span></div>
+                  <table class="st">
+                    <thead><tr><th scope="col">Bowler</th><th scope="col">O</th><th scope="col">M</th><th scope="col">R</th><th scope="col">W</th><th scope="col">ECO</th></tr></thead>
+                    <tbody>
+                      @if (l.bowler; as b) {
+                        <tr><th scope="row"><span class="nm">{{ b.name }}</span></th><td>{{ b.overs }}</td><td>{{ b.maidens }}</td><td>{{ b.runs }}</td><td class="b">{{ b.wickets }}</td><td>{{ econ(b.runs, b.overs) }}</td></tr>
+                      } @else { <tr><td colspan="6" class="empty">Waiting for the next over.</td></tr> }
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="card-x pad">
+                  <div class="balls-row"><span class="lbl">This over</span><app-ball-strip [balls]="l.thisOver" label="This over" empty="New over" size="1.9rem" [scroll]="true" /></div>
+                  @if (l.recentBalls.length) {
+                    <div class="balls-row"><span class="lbl">Recent</span><app-ball-strip [balls]="l.recentBalls" label="Recent balls" size="1.9rem" [scroll]="true" [overs]="true" /></div>
+                  }
+                  <div class="facts">
+                    <span><small>{{ l.inningsLabel }}</small><b>{{ l.runs }} ({{ l.overs }})</b></span>
+                    @if (l.target) { <span><small>Target</small><b>{{ l.target }}</b></span> }
+                    @if (l.runsNeeded !== null && l.target) { <span><small>Runs needed</small><b>{{ l.runsNeeded }}</b></span> }
+                    @if (l.ballsRemaining !== null) { <span><small>Balls left</small><b>{{ l.ballsRemaining }}</b></span> }
+                  </div>
+                  <p class="legend"><span class="li"><span class="k w">W</span> wicket</span><span class="li"><span class="k b4">4</span> four</span><span class="li"><span class="k b6">6</span> six</span><span class="li"><span class="k x">1WD</span> wide/extra</span><span class="li"><span class="k d">•</span> dot</span></p>
+                </div>
+                <p class="upd"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Updates automatically every few seconds.</p>
+              } @else { <app-empty-state icon="bi-hourglass-split" title="Waiting for the first ball" /> }
+            }
+
+            <!-- ================= SCORECARD / COMMENTARY: innings switcher ================= -->
+            @case ('scorecard') {
+              <ng-container [ngTemplateOutlet]="inningsSwitcher" />
+              @for (inn of x.scorecard.slice(tab(), tab() + 1); track tab()) {
+                <div class="card-x swap">
+                  <div class="card-h">
+                    <span>{{ x.teams[inn.battingSide] }}@if (inn.kind === 'super') { · Super over }</span>
+                    <span class="tot">{{ inn.runs }}/{{ inn.wickets }} <small>({{ inn.overs }} ov)</small></span>
+                  </div>
+                  @if (inn.target || inn.closeReason) {
+                    <p class="note">@if (inn.target) { Target {{ inn.target }} · }RR {{ inn.runRate | number: '1.2-2' }}@if (inn.closeReason) { · {{ inn.closeReason }} }</p>
+                  }
+                  <div class="tscroll">
+                    <table class="st bat">
+                      <thead><tr><th scope="col">Batsman</th><th scope="col">R</th><th scope="col">B</th><th scope="col">4s</th><th scope="col">6s</th><th scope="col">SR</th></tr></thead>
+                      <tbody>
+                        @for (b of inn.batting; track $index) {
+                          <tr [class.notout]="b.how_out === 'not out'">
+                            <th scope="row"><span class="nm">{{ b.name }}@if (b.how_out === 'not out') {*}</span><span class="how" [class.out]="b.is_out">{{ b.how_out }}</span></th>
+                            <td class="b">{{ b.runs }}</td><td>{{ b.balls }}</td><td>{{ b.fours }}</td><td>{{ b.sixes }}</td><td>{{ sr(b.runs, b.balls) }}</td>
+                          </tr>
+                        } @empty { <tr><td colspan="6" class="empty">No batting yet.</td></tr> }
+                      </tbody>
+                      <tfoot>
+                        <tr class="ex"><th scope="row">Extras <span class="how">b {{ inn.extras.byes }}, lb {{ inn.extras.legbyes }}, w {{ inn.extras.wides }}, nb {{ inn.extras.noballs }}, p {{ inn.extras.penalty }}</span></th><td class="b">{{ extras(inn) }}</td><td colspan="4"></td></tr>
+                        <tr class="total"><th scope="row">Total <span class="how">{{ inn.wickets }} wkts, {{ inn.overs }} ov, RR {{ inn.runRate | number: '1.2-2' }}</span></th><td class="b">{{ inn.runs }}</td><td colspan="4"></td></tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  @if (didNotBat(inn).length) { <p class="note dnb"><b>Did not bat:</b> {{ didNotBat(inn).join(', ') }}</p> }
+
+                  <div class="card-h sub"><span>Bowling · {{ x.teams[1 - inn.battingSide] }}</span></div>
+                  <div class="tscroll">
+                    <table class="st">
+                      <thead><tr><th scope="col">Bowler</th><th scope="col">O</th><th scope="col">M</th><th scope="col">R</th><th scope="col">W</th><th scope="col">ECO</th></tr></thead>
+                      <tbody>
+                        @for (b of inn.bowling; track $index) {
+                          <tr>
+                            <th scope="row"><span class="nm">{{ b.name }}</span>@if (b.wides || b.noballs) { <span class="how">{{ b.wides }} wd · {{ b.noballs }} nb</span> }</th>
+                            <td>{{ b.overs }}</td><td>{{ b.maidens }}</td><td>{{ b.runs }}</td><td class="b">{{ b.wickets }}</td><td>{{ econ(b.runs, b.overs) }}</td>
+                          </tr>
+                        } @empty { <tr><td colspan="6" class="empty">No balls bowled yet.</td></tr> }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <details class="card-x fold" [open]="desktop()">
+                  <summary>Fall of wickets <small>({{ inn.fallOfWickets?.length ?? 0 }})</small></summary>
+                  @if (inn.fallOfWickets?.length) {
+                    <ol class="fow">@for (f of inn.fallOfWickets; track f.n) { <li><b>{{ f.n }}-{{ f.score }}</b><span>{{ f.name }}</span><small>{{ f.over }} ov</small></li> }</ol>
+                  } @else { <p class="empty">No wickets have fallen.</p> }
+                </details>
+                <details class="card-x fold" [open]="desktop()">
+                  <summary>Partnerships <small>({{ inn.partnerships?.length ?? 0 }})</small></summary>
+                  @for (p of inn.partnerships ?? []; track $index) {
+                    <div class="pship">
+                      <div class="pl"><span>{{ ordinal(p.wicket) }} wkt@if (p.unbroken) { · unbroken }@if (p.retired) { · retired hurt }</span><b>{{ p.runs }} <small>({{ p.balls }})</small></b></div>
+                      <div class="pl"><span class="text-truncate">{{ p.batter1 }} {{ p.batter1Runs }}</span><span class="text-truncate text-end">{{ p.batter2 }} {{ p.batter2Runs }}</span></div>
+                      <div class="bar" aria-hidden="true"><span [style.width.%]="share(p.batter1Runs, p.batter2Runs)"></span></div>
+                    </div>
+                  } @empty { <p class="empty">No partnerships yet.</p> }
+                </details>
+              } @empty { <app-empty-state icon="bi-hourglass-split" title="Scorecard coming up" message="The scorecard appears after the first ball." /> }
+            }
+
+            @case ('commentary') {
+              <ng-container [ngTemplateOutlet]="inningsSwitcher" />
+              @for (inn of x.scorecard.slice(tab(), tab() + 1); track tab()) {
+                @if (inn.commentary?.length) {
+                  <ul class="comm card-x swap">
+                    @for (c of inn.commentary; track $index) {
+                      <li [class.w]="c.wicket" [class.b4]="!c.wicket && c.boundary && c.runs === 4" [class.b6]="!c.wicket && c.boundary && c.runs === 6" [class.x]="!c.wicket && !c.legal">
+                        <span class="ov">{{ c.over }}</span>
+                        <span class="chip">{{ c.label === '0' ? '•' : c.label }}</span>
+                        <span class="txt">{{ c.text }} <small>· {{ c.score }}</small></span>
+                      </li>
+                    }
+                  </ul>
+                  @if (inn.commentaryTruncated) { <p class="upd">Showing the latest 300 deliveries of this innings.</p> }
+                } @else { <app-empty-state icon="bi-chat-left-text" title="No commentary for this innings yet" /> }
+              }
+            }
+
+            @case ('xi') {
+              <div class="xi-grid">
+                @for (team of x.playingXi ?? []; track $index; let i = $index) {
+                  <div class="card-x">
+                    <div class="card-h"><span class="d-flex align-items-center gap-2"><app-team-crest [logo]="logoOf(i)" [name]="x.teams[i]" size="1.6rem" /> {{ x.teams[i] }}</span><small>{{ team.length }} players</small></div>
+                    <ol class="xi">
+                      @for (p of team; track $index) {
+                        <li>
+                          <span class="xph"><span aria-hidden="true">{{ initials(p.name) }}</span>@if (photo(p)) { <img [src]="photo(p)" alt="" loading="lazy" (error)="$any($event.target).remove()"> }</span>
+                          <span class="xi-t">
+                            <span class="nm">@if (p.playerId) { <a [routerLink]="['/players', p.playerId]">{{ p.name }}</a> } @else { {{ p.name }} }
+                              @if (p.captain) { <span class="tag c" title="Captain">C</span> }@if (p.sub) { <span class="tag">Sub</span> }</span>
+                            @if (p.role) { <small>{{ p.role }}</small> }
+                          </span>
+                        </li>
+                      }
+                    </ol>
+                  </div>
+                }
+              </div>
+            }
+
+            @case ('info') {
+              <div class="card-x"><ng-container [ngTemplateOutlet]="info" /></div>
+            }
+          }
+        </div>
+
+        @if (desktop()) {
+          <aside class="side" aria-label="Match summary">
+            @if (x.bestBatsman || x.bestBowler) { <ng-container [ngTemplateOutlet]="highlights" /> }
+            @if (section() !== 'info') {
+              <div class="card-x"><div class="card-h"><span>Match info</span></div><ng-container [ngTemplateOutlet]="info" /></div>
+            }
+          </aside>
+        }
+      </div>
+
+      <!-- Reused blocks -->
+      <ng-template #highlights>
+        <section class="hl" aria-label="Best performers">
+          <h2 class="hl-h">{{ isLive() ? 'Top performers so far' : 'Match highlights' }}</h2>
+          @if (!isLive() && x.winnerSide !== null && x.winnerSide !== undefined) {
+            <p class="hl-win"><i class="bi bi-trophy-fill" aria-hidden="true"></i> <b>{{ x.teams[x.winnerSide] }}</b>@if (x.margin) { won by {{ x.margin }} } @else { won }</p>
+          }
+          <div class="hl-cards">
+            <app-performer-card kind="bat" [bat]="x.bestBatsman" [compact]="true" />
+            <app-performer-card kind="bowl" [bowl]="x.bestBowler" [compact]="true" />
+          </div>
+        </section>
+      </ng-template>
+
+      <ng-template #info>
+        <dl class="info">
+          <dt>Match</dt><dd>{{ x.title }}</dd>
+          <dt>Series</dt><dd>{{ tournament() }}</dd>
+          @if (x.matchNo) { <dt>Match no.</dt><dd>{{ x.matchNo }}@if (x.stage) { · {{ x.stage }} }</dd> }
+          <dt>Date</dt><dd>@if (date(); as d) { {{ d | date: (x.fixtureDate ? 'EEE d MMM y, h:mm a' : 'EEE d MMM y') }} } @else { {{ x.matchDate || '—' }} }</dd>
+          <dt>Venue</dt><dd>{{ x.venue || 'TBC' }}</dd>
+          <dt>Format</dt><dd>{{ x.format }}@if (x.oversPerInnings && x.format !== 'TEST') { · {{ x.oversPerInnings }} overs }</dd>
+          @if (toss()) { <dt>Toss</dt><dd>{{ toss() }}</dd> }
+          <dt>Status</dt><dd>{{ isLive() ? 'In progress' : badge().label }}</dd>
+          @if (x.result) { <dt>Result</dt><dd>{{ x.result }}</dd> }
+        </dl>
+      </ng-template>
+
+      <ng-template #inningsSwitcher>
+        @if (inningsTabs().length > 1) {
+          <div class="inn" role="tablist" aria-label="Innings">
+            @for (t of inningsTabs(); track t.i) {
+              <button type="button" role="tab" class="inn-b" [class.on]="tab() === t.i" [attr.aria-selected]="tab() === t.i" (click)="pickInnings(t.i)" [attr.title]="t.name + ' · ' + t.label">
+                <app-team-crest [logo]="t.logo" [name]="t.name" [short]="t.short" size="1.6rem" />
+                <span class="inn-t"><span class="inn-s">{{ t.short }} <small>{{ t.label }}</small></span><b>{{ t.score }} <small>({{ t.overs }})</small></b></span>
+                @if (t.live) { <span class="inn-live" aria-label="in progress"></span> }
+              </button>
+            }
+          </div>
+        }
+      </ng-template>
+    } @else {
+      <!-- Skeleton -->
+      <div class="layout" aria-hidden="true">
+        <div class="main"><div class="skeleton sk-tabs"></div><div class="skeleton sk-card"></div><div class="skeleton sk-card short"></div></div>
+        @if (desktop()) { <div class="side"><div class="skeleton sk-card short"></div></div> }
+      </div>
+      <span class="visually-hidden" role="status">Loading match…</span>
+    }
+  </div>
+</section>

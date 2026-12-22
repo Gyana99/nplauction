@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Scoring\MatchInsights;
 use App\Support\Scoring\MatchStore;
 use App\Support\Scoring\MatchValidator;
 use App\Support\Settings;
@@ -82,7 +83,11 @@ class ScoringController extends Controller
         return $record ? self::ok($record)->header('Cache-Control', 'no-store') : self::fail(404, 'Match not found');
     }
 
-    /** GET /public/live/{id} — match without the raw ball log, plus the server-built scorecard and current over. */
+    /**
+     * GET /public/live/{id} — match without the raw ball log, plus the server-built scorecard, current over
+     * and (added for the public scorecard page) live context, best performers, fall of wickets,
+     * partnerships, commentary and playing XIs.
+     */
     public function publicShow(string $id)
     {
         $record = $this->matches->getRecord($id);
@@ -109,6 +114,20 @@ class ScoringController extends Controller
                 array_filter($last->deliveries, fn ($d) => $d->kind === 'ball' && $d->over === intdiv(count(array_filter($last->deliveries, fn ($x) => $x->kind === 'ball' && $x->legal)), 6)))),
         ] : null;
         $record['scorecard'] = $this->matches->scorecard($record['dbId']);
+        $record['live'] = MatchInsights::live($state, $record['scorecard']);
+        $record['oversPerInnings'] = isset($state->setup->oversPerInnings) ? (int) $state->setup->oversPerInnings : null;
+        $record['winnerSide'] = ($state->winner ?? null) === 0 || ($state->winner ?? null) === 1 ? $state->winner : null;
+        $record['margin'] = MatchInsights::margin($record['result']);
+        $record['outcome'] = $record['status'] === 'finished' ? MatchInsights::outcome($record['result'], $record['winnerTeamId'], $record['winnerSide'] !== null) : 'live';
+        $best = MatchInsights::bestPerformers([$record['dbId']], [$record['dbId'] => $record['teams']])[$record['dbId']];
+        $record['bestBatsman'] = $best['bestBatsman'];
+        $record['bestBowler'] = $best['bestBowler'];
+        $detail = MatchInsights::inningsDetail($state);
+        foreach ($record['scorecard'] as &$inn) {
+            $inn += $detail[$inn['no']] ?? ['fallOfWickets' => [], 'partnerships' => [], 'commentary' => [], 'commentaryTruncated' => false];
+        }
+        unset($inn);
+        $record['playingXi'] = MatchInsights::playingXi($state);
         return self::ok($record)->header('Cache-Control', 'no-store');
     }
 
@@ -173,7 +192,7 @@ class ScoringController extends Controller
         $state = self::field($body, 'state');
         $summary = MatchValidator::cleanSummary(self::field($body, 'summary'));
         if (!MatchValidator::validState($state) || !$summary) {
-            return self::fail(422, 'Invalid match data');
+            return self::fail(422, MatchValidator::$lastError ?? 'Invalid match data');
         }
         $me = self::me($request);
         $fixtureId = self::field($body, 'fixture_id');
@@ -274,7 +293,7 @@ class ScoringController extends Controller
             return self::fail(422, 'Invalid request');
         }
         if (!MatchValidator::validState($state) || !$summary) {
-            return self::fail(422, 'Invalid match data');
+            return self::fail(422, MatchValidator::$lastError ?? 'Invalid match data');
         }
         $me = self::me($request);
 
@@ -329,7 +348,10 @@ class ScoringController extends Controller
 
     // ---------------------------------------------------------------- public (no login)
 
-    /** GET /public/live?status=&tournament_id= — live first, then recent results. */
+    /**
+     * GET /public/live?status=&tournament_id= — live first, then recent results.
+     * Live matches also carry team names, toss and live context (batters, bowler, rates, recent balls).
+     */
     public function publicList(Request $request)
     {
         $status = $request->query('status');
@@ -338,6 +360,120 @@ class ScoringController extends Controller
             'status' => in_array($status, ['live', 'finished'], true) ? $status : null,
             'limit' => 50,
         ]);
-        return self::ok(array_map(fn ($m) => array_diff_key($m, ['ownerId' => 1, 'ownerName' => 1]), $rows))->header('Cache-Control', 'no-store');
+        $liveIds = array_map(fn ($m) => $m['dbId'], array_filter($rows, fn ($m) => $m['status'] === 'live'));
+        $states = $this->matches->states($liveIds);
+        foreach ($rows as &$m) {
+            $state = $states[$m['dbId']] ?? null;
+            if ($state) {
+                $m['teams'] = array_map(fn ($t) => $t->name, $state->setup->teams);
+                $m['toss'] = ['winner' => $state->setup->tossWinner, 'decision' => $state->setup->tossDecision];
+                $m['live'] = MatchInsights::live($state, $this->matches->scorecard($m['dbId']));
+            }
+            unset($m['ownerId'], $m['ownerName']);
+        }
+        unset($m);
+        return self::ok($rows)->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * GET /public/results?tournament_id=&season=&team_id=&date=YYYY-MM-DD&page=1&per_page=12
+     * Completed match history, newest first: finished scored matches (with best batsman / bowler)
+     * plus completed or abandoned fixtures that were never scored.
+     */
+    public function publicResults(Request $request)
+    {
+        $tournamentId = (int) $request->query('tournament_id', 0);
+        $season = (int) $request->query('season', 0);
+        $teamId = (int) $request->query('team_id', 0);
+        $date = (string) $request->query('date', '');
+        if ($date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            return self::fail(422, 'Invalid date.');
+        }
+        $perPage = min(48, max(1, (int) $request->query('per_page', 12)));
+        $page = max(1, (int) $request->query('page', 1));
+
+        $q = $this->matches->finishedQuery();
+        if ($tournamentId) $q->where('m.tournament_id', $tournamentId);
+        if ($season) $q->where('t.season_year', $season);
+        if ($teamId) $q->where(fn ($w) => $w->where('m.team_a_id', $teamId)->orWhere('m.team_b_id', $teamId));
+        if ($date !== '') $q->whereRaw('DATE(COALESCE(f.match_date, m.match_date)) = ?', [$date]);
+        $scored = $q->orderByDesc('m.updated_at')->limit(1000)->get();
+
+        // Completed / abandoned fixtures without a scored match (e.g. washed out).
+        $fq = DB::table('fixtures as f')
+            ->leftJoin('score_matches as sm', 'sm.fixture_id', '=', 'f.id')
+            ->leftJoin('team as a', 'a.id', '=', 'f.team_a_id')
+            ->leftJoin('team as b', 'b.id', '=', 'f.team_b_id')
+            ->leftJoin('tournaments as t', 't.id', '=', 'f.tournament_id')
+            ->whereIn('f.status', ['completed', 'abandoned'])->whereNull('sm.id');
+        if ($tournamentId) $fq->where('f.tournament_id', $tournamentId);
+        if ($season) $fq->where('t.season_year', $season);
+        if ($teamId) $fq->where(fn ($w) => $w->where('f.team_a_id', $teamId)->orWhere('f.team_b_id', $teamId));
+        if ($date !== '') $fq->whereDate('f.match_date', $date);
+        $unscored = $fq->limit(1000)->get(['f.id', 'f.tournament_id', 'f.match_no', 'f.stage', 'f.venue', 'f.match_date', 'f.status', 'f.result_text',
+            'f.winner_team_id', 'f.team_a_id', 'f.team_b_id', 'f.updated_at', 't.name as tournament_name', 't.season_year',
+            'a.team_name as team_a_name', 'a.short_name as team_a_short', 'a.logo as team_a_logo',
+            'b.team_name as team_b_name', 'b.short_name as team_b_short', 'b.logo as team_b_logo']);
+
+        $items = [];
+        foreach ($scored as $r) {
+            $m = MatchStore::listItem($r);
+            unset($m['ownerId'], $m['ownerName']);
+            $winnerSide = is_numeric($r->winner_side) ? (int) $r->winner_side : null;
+            $m['teams'] = [$r->team0_name, $r->team1_name];
+            $m['winnerSide'] = $winnerSide === 0 || $winnerSide === 1 ? $winnerSide : null;
+            $m['winnerName'] = $m['winnerSide'] !== null ? $m['teams'][$m['winnerSide']] : null;
+            $m['margin'] = MatchInsights::margin($m['result']);
+            $m['outcome'] = MatchInsights::outcome($m['result'], $m['winnerTeamId'], $m['winnerSide'] !== null);
+            $m['hasScorecard'] = true;
+            $m['sortKey'] = self::sortKey($r->fixture_date ?? $r->match_date, $r->updated_at);
+            $items[] = $m;
+        }
+        foreach ($unscored as $f) {
+            $winnerSide = $f->winner_team_id ? ((int) $f->winner_team_id === (int) $f->team_a_id ? 0 : ((int) $f->winner_team_id === (int) $f->team_b_id ? 1 : null)) : null;
+            $teams = [$f->team_a_name, $f->team_b_name];
+            $items[] = [
+                'id' => null, 'dbId' => null, 'tournamentId' => $f->tournament_id !== null ? (int) $f->tournament_id : null,
+                'tournamentName' => $f->tournament_name, 'season' => $f->season_year !== null ? (int) $f->season_year : null,
+                'fixtureId' => (int) $f->id, 'fixtureDate' => $f->match_date, 'matchNo' => $f->match_no !== null ? (int) $f->match_no : null, 'stage' => $f->stage,
+                'teamA' => $f->team_a_id ? ['id' => (int) $f->team_a_id, 'name' => $f->team_a_name, 'short' => $f->team_a_short, 'logo' => $f->team_a_logo] : null,
+                'teamB' => $f->team_b_id ? ['id' => (int) $f->team_b_id, 'name' => $f->team_b_name, 'short' => $f->team_b_short, 'logo' => $f->team_b_logo] : null,
+                'teams' => $teams, 'title' => trim(($teams[0] ?? 'TBA') . ' vs ' . ($teams[1] ?? 'TBA')), 'venue' => (string) $f->venue,
+                'matchDate' => $f->match_date, 'format' => null, 'status' => $f->status === 'abandoned' ? 'abandoned' : 'finished',
+                'result' => $f->result_text ?? ($f->status === 'abandoned' ? 'Match abandoned' : null),
+                'winnerTeamId' => $f->winner_team_id !== null ? (int) $f->winner_team_id : null, 'winnerSide' => $winnerSide,
+                'winnerName' => $winnerSide !== null ? $teams[$winnerSide] : null, 'margin' => MatchInsights::margin($f->result_text),
+                'outcome' => $f->status === 'abandoned' ? 'abandoned' : MatchInsights::outcome($f->result_text, $f->winner_team_id ? (int) $f->winner_team_id : null),
+                'summary' => ['scores' => []], 'hasScorecard' => false, 'updatedAt' => $f->updated_at, 'version' => 0,
+                'sortKey' => self::sortKey($f->match_date, $f->updated_at),
+            ];
+        }
+        usort($items, fn ($a, $b) => strcmp($b['sortKey'], $a['sortKey']));
+        $total = count($items);
+        $pageItems = array_slice($items, ($page - 1) * $perPage, $perPage);
+
+        $ids = array_values(array_filter(array_map(fn ($m) => $m['dbId'], $pageItems)));
+        $teamNames = [];
+        foreach ($pageItems as $m) {
+            if ($m['dbId']) $teamNames[$m['dbId']] = $m['teams'];
+        }
+        $best = MatchInsights::bestPerformers($ids, $teamNames);
+        foreach ($pageItems as &$m) {
+            $m['bestBatsman'] = $m['dbId'] ? ($best[$m['dbId']]['bestBatsman'] ?? null) : null;
+            $m['bestBowler'] = $m['dbId'] ? ($best[$m['dbId']]['bestBowler'] ?? null) : null;
+            unset($m['sortKey']);
+        }
+        unset($m);
+
+        return response()->json(['status' => true, 'message' => 'OK', 'data' => $pageItems, 'meta' => [
+            'page' => $page, 'perPage' => $perPage, 'total' => $total, 'lastPage' => max(1, (int) ceil($total / $perPage)),
+        ]])->header('Cache-Control', 'no-cache');
+    }
+
+    /** "2026-12-18 15:00:00|2026-12-18 12:11:37" — sorts by match date, then last update. */
+    private static function sortKey(?string $date, ?string $updated): string
+    {
+        $ts = $date ? strtotime($date) : false;
+        return ($ts ? date('Y-m-d H:i:s', $ts) : '0000-00-00 00:00:00') . '|' . (string) $updated;
     }
 }

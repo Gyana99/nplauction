@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map, shareReplay } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ApiList, Fixture, LiveMatch, LiveMatchDetail, PlayerRow, PublicPlayer, PublicTournament, StandingRow, Team } from '../models/models';
+import { ApiList, CompletedMatch, Fixture, LiveMatch, LiveMatchDetail, PageMeta, ResultsFilter, PlayerRow, PublicPlayer, PublicTournament, StandingRow, Team } from '../models/models';
 
 /**
  * Read-only league data for the public site, from the GET /public/* endpoints.
@@ -34,6 +34,12 @@ export class LeagueService {
     return this.players$;
   }
 
+  /** Drop the cached players and teams (the live auction sold someone: prices, teams and purses changed). */
+  refreshAuctionData(): void {
+    this.players$ = undefined;
+    this.teams$ = undefined;
+  }
+
   player(id: number): Observable<PublicPlayer | undefined> {
     return this.approvedPlayers().pipe(map((list) => list.find((p) => p.id === id)));
   }
@@ -61,6 +67,19 @@ export class LeagueService {
 
   liveMatch(id: string): Observable<LiveMatchDetail> {
     return this.http.get<{ data: LiveMatchDetail }>(`${this.api}public/live/${encodeURIComponent(id)}`).pipe(map((r) => r.data));
+  }
+
+  /** Completed match history, newest first, with best batsman / bowler (GET /public/results). */
+  results(filter: ResultsFilter = {}): Observable<{ data: CompletedMatch[]; meta: PageMeta }> {
+    const params: Record<string, string> = {};
+    for (const [k, v] of Object.entries(filter)) if (v !== null && v !== undefined && v !== '' && v !== 0) params[k] = String(v);
+    return this.http.get<{ status: boolean; data: CompletedMatch[]; meta: PageMeta }>(`${this.api}public/results`, { params }).pipe(
+      map((r) => ({ data: r.status ? r.data : [], meta: r.meta ?? { page: 1, perPage: 12, total: 0, lastPage: 1 } })),
+    );
+  }
+
+  playerPhoto(file: string | null | undefined): string | null {
+    return file ? this.playerImageBase + file : null;
   }
 
   tournaments(): Observable<PublicTournament[]> {

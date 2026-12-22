@@ -13,6 +13,7 @@ export type DismissalType =
   | 'stumped'
   | 'hit wicket'
   | 'obstructing the field'
+  | 'hit the ball twice'
   | 'retired out'
   | 'timed out'
   | 'retired hurt';

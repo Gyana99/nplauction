@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\File;
 use App\Support\Settings;
+use App\Support\AuctionLive;
 
 class TeamController extends Controller
 {
@@ -453,6 +454,7 @@ class TeamController extends Controller
             ]);
 
             DB::commit();
+            AuctionLive::sold($playerId, $teamId, $bidAmount, $adminId);
 
             return response()->json([
                 'status' => true,
@@ -485,6 +487,7 @@ class TeamController extends Controller
         }
         DB::table('player_registration')->where('id', $id)->update(['auction_status' => 'unsold', 'updated_at' => Carbon::now()->toDateTimeString()]);
         DB::table('bid_history')->insert(['player_id' => $id, 'action' => 'unsold', 'created_by' => (int) $request->input('admin', 0) ?: null]);
+        AuctionLive::unsold($id, (int) $request->input('admin', 0) ?: null);
 
         return response()->json(['status' => true, 'message' => $player->name . ' marked unsold']);
     }
@@ -511,6 +514,7 @@ class TeamController extends Controller
                 'action' => 'undo', 'created_by' => (int) $request->input('admin', 0) ?: null,
             ]);
             DB::commit();
+            AuctionLive::saleUndone($id, (int) $request->input('admin', 0) ?: null);
             return response()->json(['status' => true, 'message' => 'Sale of ' . $player->name . ' reversed']);
         } catch (\Exception $e) {
             DB::rollBack();

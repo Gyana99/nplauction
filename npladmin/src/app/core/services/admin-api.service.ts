@@ -50,6 +50,14 @@ export class AdminApiService {
   }
   markUnsold(player_id: number) { return this.post('markUnsold', { player_id }); }
   undoSale(player_id: number) { return this.post('undoSale', { player_id }); }
+  /** Audience display: what is on the block now. SOLD / UNSOLD are set by the server when recorded. */
+  setAuctionLive(body: { phase: 'bidding' | 'idle'; player_id?: number; bid?: number; team_id?: number | null; paused?: boolean } | { pause_only: true; paused: boolean }
+    | { session: 'not_started' | 'live' | 'completed' }) {
+    return this.post<{ status: boolean; version: number }>('auction/live', body);
+  }
+  auctionLive() {
+    return this.http.get<{ status: boolean; data: { phase: string; session?: 'not_started' | 'live' | 'completed'; paused: boolean; bid: number | null; player: { id: number } | null; team: { id: number } | null } }>(`${this.api}public/auction/live`).pipe(map((r) => r.data));
+  }
   bidHistory(limit = 30): Observable<BidLog[]> {
     return this.post<ApiResult<BidLog[]>>('bidHistory', { limit }).pipe(map((r) => r.data ?? []));
   }

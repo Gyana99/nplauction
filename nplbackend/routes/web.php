@@ -29,9 +29,14 @@ $router->group(['prefix' => 'public'], function () use ($router) {
     $router->get('/settings', 'PublicController@settings');
     $router->get('/fixtures', 'PublicController@fixtures');
 
+    // Auction audience display (read-only, public player fields only)
+    $router->get('/auction/live', 'AuctionLiveController@show');
+    $router->get('/auction/stream', 'AuctionLiveController@stream');
+
     // Live scores, scorecards and standings (Run Count integration)
     $router->get('/live', 'ScoringController@publicList');
     $router->get('/live/{id:[A-Za-z0-9_-]{1,16}}', 'ScoringController@publicShow');
+    $router->get('/results', 'ScoringController@publicResults');
     $router->get('/tournaments', 'TournamentController@index');
     $router->get('/points-table', 'StatsController@pointsTable');
     $router->get('/stats/players', 'StatsController@players');
@@ -72,6 +77,7 @@ $router->group(['middleware' => 'cors'], function () use ($router) {
         $router->post('/updateBiding', 'TeamController@updateBiding');
         $router->post('/markUnsold', 'TeamController@markUnsold');
         $router->post('/undoSale', 'TeamController@undoSale');
+        $router->post('/auction/live', 'AuctionLiveController@update');
     });
 
     // ---------------- Fixtures and tournaments: organiser, tournament manager ----------------

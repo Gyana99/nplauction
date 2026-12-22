@@ -1,0 +1,80 @@
+// /live/:id — innings switcher, collapsible extras, commentary, Playing XI, highlights and info.
+$disp: 'Barlow Condensed', sans-serif;
+$body: Inter, system-ui, sans-serif;
+
+// ---------- Innings switcher ----------
+.inn { display: flex; gap: .45rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding: .1rem; }
+.inn::-webkit-scrollbar { display: none; }
+.inn-b { position: relative; flex: none; display: flex; align-items: center; gap: .5rem; min-height: 2.9rem; padding: .35rem .75rem .35rem .45rem; border-radius: var(--npl-radius); border: 1px solid var(--bs-border-color); background: var(--bs-card-bg, #fff); color: var(--bs-body-color); text-align: left; transition: border-color .15s, background-color .15s; }
+.inn-b:hover { border-color: var(--npl-navy-700); }
+.inn-b.on { border-color: var(--npl-orange); background: rgba(244, 122, 32, .08); box-shadow: inset 0 -3px 0 var(--npl-orange); }
+.inn-b:focus-visible { outline: 2px solid var(--npl-orange); outline-offset: 1px; }
+.inn-t { display: grid; line-height: 1.15; }
+.inn-s { font-size: .72rem; font-weight: 700; color: var(--npl-muted); white-space: nowrap; }
+.inn-s small { font-weight: 500; }
+.inn-t b { font-family: $disp; font-size: 1.05rem; white-space: nowrap; }
+.inn-t b small { font-family: $body; font-size: .68rem; font-weight: 500; color: var(--npl-muted); }
+.inn-live { position: absolute; top: .3rem; right: .3rem; width: .4rem; height: .4rem; border-radius: 50%; background: #d32f2f; }
+
+// ---------- Collapsible extras ----------
+.fold summary { cursor: pointer; list-style: none; padding: .65rem .9rem; font-weight: 700; font-size: .9rem; display: flex; justify-content: space-between; align-items: center; min-height: 2.75rem; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary::after { content: '\F282'; font-family: 'bootstrap-icons'; font-size: .8rem; color: var(--npl-muted); transition: transform .2s; }
+.fold[open] summary::after { transform: rotate(180deg); }
+.fold summary small { font-weight: 500; color: var(--npl-muted); margin-left: .3rem; margin-right: auto; }
+.fold[open] summary { border-bottom: 1px solid var(--bs-border-color-translucent); }
+.fow { list-style: none; margin: 0; padding: .7rem .9rem; display: flex; flex-wrap: wrap; gap: .4rem; }
+.fow li { display: inline-flex; gap: .35rem; align-items: baseline; font-size: .8rem; background: var(--npl-surface); border-radius: 999px; padding: .22rem .6rem; }
+.fow small { color: var(--npl-muted); }
+.pship { padding: .5rem .9rem; border-bottom: 1px solid var(--bs-border-color-translucent); font-size: .82rem; }
+.pship:last-child { border-bottom: 0; }
+.pl { display: flex; justify-content: space-between; gap: .5rem; }
+.pl > span:first-child { color: var(--npl-muted); }
+.pl + .pl > span:first-child { color: inherit; }
+.pl small { color: var(--npl-muted); font-weight: 400; }
+.bar { height: .28rem; border-radius: 999px; background: var(--npl-green); overflow: hidden; margin-top: .3rem; }
+.bar span { display: block; height: 100%; background: var(--npl-orange); }
+
+// ---------- Commentary ----------
+.comm { list-style: none; margin: 0; padding: 0; }
+.comm li { display: grid; grid-template-columns: 2.4rem 1.9rem minmax(0, 1fr); gap: .55rem; align-items: start; padding: .55rem .9rem; border-bottom: 1px solid var(--bs-border-color-translucent); font-size: .86rem; }
+.comm li:last-child { border-bottom: 0; }
+.comm .ov { font-weight: 700; color: var(--npl-muted); font-variant-numeric: tabular-nums; padding-top: .3rem; }
+.comm .chip { width: 1.9rem; height: 1.9rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .74rem; background: var(--bs-secondary-bg); }
+.comm .txt { padding-top: .25rem; overflow-wrap: anywhere; }
+.comm .txt small { color: var(--npl-muted); }
+.comm li.b4 .chip { background: #1d5fd1; color: #fff; } .comm li.b6 .chip { background: #6f42c1; color: #fff; }
+.comm li.x .chip { background: #fdeedf; color: var(--npl-orange-dark); }
+.comm li.w { background: rgba(198, 40, 40, .06); } .comm li.w .chip { background: #c62828; color: #fff; }
+@media (max-width: 575.98px) { .comm li { padding: .5rem .65rem; gap: .45rem; grid-template-columns: 2.2rem 1.75rem minmax(0, 1fr); } .comm .chip { width: 1.75rem; height: 1.75rem; } }
+
+// ---------- Playing XI ----------
+.xi-grid { display: grid; grid-template-columns: 1fr; gap: .85rem; }
+@media (min-width: 640px) { .xi-grid { grid-template-columns: 1fr 1fr; } }
+.xi { list-style: none; margin: 0; padding: .4rem .9rem .6rem; display: grid; gap: .1rem; }
+.xi li { display: flex; align-items: center; gap: .6rem; font-size: .88rem; padding: .25rem 0; }
+.xph { position: relative; width: 2rem; height: 2rem; border-radius: 50%; overflow: hidden; flex: none; background: var(--npl-navy-800); color: #fff; display: grid; place-items: center; font-size: .68rem; font-weight: 700; }
+.xph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.xi-t { min-width: 0; display: grid; }
+.xi-t .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xi-t small { color: var(--npl-muted); font-size: .74rem; }
+.xi a { color: inherit; text-decoration: none; } .xi a:hover { text-decoration: underline; }
+.tag { font-size: .62rem; font-weight: 800; padding: .05rem .35rem; border-radius: .3rem; background: var(--bs-secondary-bg); margin-left: .3rem; vertical-align: middle; }
+.tag.c { background: var(--npl-gold); color: #1d1606; }
+
+// ---------- Highlights + info ----------
+.hl { margin-bottom: .85rem; }
+.side .hl { margin: 0; }
+.hl-h { font-size: 1.05rem; margin: 0 0 .45rem; }
+.hl-win { margin: 0 0 .5rem; font-size: .88rem; color: var(--npl-green-dark); }
+.hl-win .bi { color: var(--npl-gold); margin-right: .3rem; }
+.hl-cards { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; }
+@media (max-width: 339.98px) { .hl-cards { grid-template-columns: 1fr; } }
+.info { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .4rem 1rem; margin: 0; padding: .75rem .9rem; font-size: .86rem; }
+.info dt { color: var(--npl-muted); font-weight: 600; }
+.info dd { margin: 0; overflow-wrap: anywhere; }
+
+// ---------- Skeleton ----------
+.sk-tabs { height: 2.9rem; border-radius: var(--npl-radius); }
+.sk-card { height: 18rem; border-radius: var(--npl-radius-lg); }
+.sk-card.short { height: 9rem; }

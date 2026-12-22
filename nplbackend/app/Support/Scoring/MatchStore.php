@@ -21,7 +21,7 @@ class MatchStore
         'm.toss_winner_team_id', 'm.toss_decision', 'm.summary_json', 'm.version', 'm.updated_at',
         'a.userId as scorer_name', 'ta.team_name as team_a_name', 'ta.short_name as team_a_short', 'ta.logo as team_a_logo',
         'tb.team_name as team_b_name', 'tb.short_name as team_b_short', 'tb.logo as team_b_logo',
-        'f.match_no', 'f.stage', 't.name as tournament_name',
+        'f.match_no', 'f.stage', 'f.match_date as fixture_date', 't.name as tournament_name', 't.season_year',
     ];
 
     public static function toIso(?string $value): ?string
@@ -56,6 +56,8 @@ class MatchStore
             'dbId' => (int) $r->id,
             'tournamentId' => $r->tournament_id !== null ? (int) $r->tournament_id : null,
             'tournamentName' => $r->tournament_name,
+            'season' => isset($r->season_year) ? (int) $r->season_year : null,
+            'fixtureDate' => $r->fixture_date ?? null,
             'fixtureId' => $r->fixture_id !== null ? (int) $r->fixture_id : null,
             'matchNo' => $r->match_no !== null ? (int) $r->match_no : null,
             'stage' => $r->stage,
@@ -89,6 +91,26 @@ class MatchStore
             ->limit(min(200, max(1, (int) ($filters['limit'] ?? 50))))
             ->get(self::LIST_COLUMNS);
         return array_map([self::class, 'listItem'], $rows->all());
+    }
+
+    /** Decoded match states by score_matches.id (used for the few live matches on the public list). */
+    public function states(array $dbIds): array
+    {
+        if (!$dbIds) {
+            return [];
+        }
+        return DB::table('score_matches')->whereIn('id', $dbIds)->pluck('state_json', 'id')
+            ->map(fn ($j) => self::decode($j))->all();
+    }
+
+    /** Base query for the public results list (finished scored matches, with setup team names). */
+    public function finishedQuery()
+    {
+        return $this->base()->where('m.status', 'finished')->select(array_merge(self::LIST_COLUMNS, [
+            DB::raw("JSON_UNQUOTE(JSON_EXTRACT(m.state_json, '$.setup.teams[0].name')) as team0_name"),
+            DB::raw("JSON_UNQUOTE(JSON_EXTRACT(m.state_json, '$.setup.teams[1].name')) as team1_name"),
+            DB::raw("JSON_EXTRACT(m.state_json, '$.winner') as winner_side"),
+        ]));
     }
 
     public function getRow(string $publicId, bool $lock = false): ?object

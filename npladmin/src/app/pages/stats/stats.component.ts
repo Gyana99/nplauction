@@ -10,6 +10,9 @@ import { PlayerStats, TeamStats, Tournament } from '../../core/models/models';
 import { AvatarComponent } from '../../shared/avatar.component';
 
 type Tab = 'leaders' | 'batting' | 'bowling' | 'teams';
+/** Players shown in each leaderboard on the Leaders tab; the CSV / PDF export keeps the top 5. */
+const TOP_N = 10;
+const EXPORT_N = 5;
 interface Table { title: string; head: string[]; body: (string | number)[][] }
 
 /** Player and team statistics plus a reports view (leaders) with CSV / PDF export. Finished matches only. */
@@ -90,7 +93,7 @@ export class StatsComponent implements OnInit {
   readonly boards = computed(() => {
     const ps = this.players();
     const top = (f: (p: PlayerStats) => number | null, show: (p: PlayerStats) => string | number, asc = false, keep = (p: PlayerStats) => f(p) !== null) =>
-      ps.filter(keep).sort((a, b) => (asc ? 1 : -1) * ((f(a) ?? 0) - (f(b) ?? 0))).slice(0, 5).map((p) => ({ p, v: show(p) }));
+      ps.filter(keep).sort((a, b) => (asc ? 1 : -1) * ((f(a) ?? 0) - (f(b) ?? 0))).slice(0, TOP_N).map((p) => ({ p, v: show(p) }));
     return [
       { title: 'Most runs', rows: top((p) => p.batting.runs || null, (p) => p.batting.runs) },
       { title: 'Most wickets', rows: top((p) => p.bowling.wickets || null, (p) => p.bowling.wickets) },
@@ -140,7 +143,7 @@ export class StatsComponent implements OnInit {
   /** Tables to export: the open tab, or every table from the Leaders view. */
   private exportTables(): Table[] {
     if (this.tab() !== 'leaders') return [this.table()];
-    return this.boards().map((b) => ({ title: b.title, head: ['#', 'Player', 'Team', 'Value'], body: b.rows.map((r, i) => [i + 1, r.p.name, r.p.team_name ?? '', r.v]) }));
+    return this.boards().map((b) => ({ title: b.title, head: ['#', 'Player', 'Team', 'Value'], body: b.rows.slice(0, EXPORT_N).map((r, i) => [i + 1, r.p.name, r.p.team_name ?? '', r.v]) }));
   }
 
   private fileName(ext: string): string {

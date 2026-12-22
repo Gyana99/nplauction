@@ -2,18 +2,20 @@ import { Component, computed, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, combineLatest, map, of } from 'rxjs';
+import { Subject, catchError, combineLatest, debounceTime, map, of, startWith, switchMap } from 'rxjs';
 import { LeagueService } from '../../core/services/league.service';
 import { roleClass } from '../../core/config/options';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { PlayerAvatarComponent } from '../../shared/components/player-avatar.component';
+import { LiveAuctionHeaderComponent } from '../../shared/components/auction/live-auction-header.component';
 
 @Component({
   selector: 'app-auction',
   standalone: true,
-  imports: [DecimalPipe, RouterLink, PageHeaderComponent, EmptyStateComponent, PlayerAvatarComponent],
+  imports: [DecimalPipe, RouterLink, PageHeaderComponent, EmptyStateComponent, PlayerAvatarComponent, LiveAuctionHeaderComponent],
   template: `
+    <app-live-auction-header (resultsChanged)="reload.next()" />
     <app-page-header title="Player Auction" subtitle="Who went where, and for how much. Team purses update after every sale." />
     <section class="section-sm">
       <div class="container">
@@ -86,8 +88,15 @@ export class AuctionComponent {
   private readonly league = inject(LeagueService);
   protected readonly roleClass = roleClass;
 
+  /** Live header saw a sale / unsold / undo: reload the results (quietly, keeping the current table on screen). */
+  protected readonly reload = new Subject<void>();
+
   protected readonly data = toSignal(
-    combineLatest([this.league.teams(), this.league.approvedPlayers()]).pipe(
+    this.reload.pipe(
+      debounceTime(300),
+      map(() => this.league.refreshAuctionData()),
+      startWith(undefined),
+      switchMap(() => combineLatest([this.league.teams(), this.league.approvedPlayers()])),
       map(([teams, players]) => {
         const name = new Map(teams.map((t) => [t.id, t.team_name]));
         const soldPlayers = players.filter((p) => p.soldPrice > 0 && p.teamId > 0);

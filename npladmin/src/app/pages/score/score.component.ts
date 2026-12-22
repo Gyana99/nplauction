@@ -2,14 +2,15 @@ import { Component, HostListener, OnDestroy, OnInit, computed, inject, input, si
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  STRIKER_ONLY, allowedDismissals, chipText, ballClass, closeDay, current, eligibleBatters, eligibleBowlers, endInnings, endMatch,
+  STRIKER_ONLY, allowedDismissals, chipText, ballClass, closeDay, current, editBall, eligibleBatters, eligibleBowlers, endInnings, endMatch,
   freeHitActive, isLimited, playerName, recordBall, recordPenalty, retireBatter, reviseInnings, setBowler, setNextBatter,
   setOpeners, startNextInnings, summarize, timedOutBatter,
 } from '../../scoring/engine';
-import { BallInput, DismissalType, ExtraType } from '../../scoring/models';
+import { BallInput, Delivery, DismissalType, ExtraType } from '../../scoring/models';
 import { MatchSessionService } from '../../scoring/match-session.service';
 import { ScoreBoardComponent } from '../../scoring/board.component';
 import { ScorecardComponent } from '../../scoring/scorecard.component';
+import { ModalComponent } from '../../shared/modal.component';
 import { AuthService } from '../../services/auth.service';
 import { UiService } from '../../core/services/ui.service';
 
@@ -20,7 +21,7 @@ import { UiService } from '../../core/services/ui.service';
 @Component({
   selector: 'app-score',
   standalone: true,
-  imports: [RouterLink, ScoreBoardComponent, ScorecardComponent],
+  imports: [RouterLink, ScoreBoardComponent, ScorecardComponent, ModalComponent],
   template: `
     @if (loadError()) {
       <div class="alert alert-danger" role="alert">{{ loadError() }}</div>
@@ -44,12 +45,23 @@ import { UiService } from '../../core/services/ui.service';
           <button type="button" class="btn btn-sm btn-outline-primary btn-icon" (click)="svc.undo()" [disabled]="!svc.canUndo() || svc.saveStatus() === 'conflict'">
             <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo
           </button>
+          @if (canEdit() && st.phase === 'live' && !i.closed && editable().length) {
+            <button type="button" class="btn btn-sm btn-outline-primary btn-icon" (click)="openEdit()" [disabled]="svc.saveStatus() === 'conflict'">
+              <i class="bi bi-pencil-square" aria-hidden="true"></i> Edit ball
+            </button>
+          }
           <a class="btn btn-sm btn-outline-primary btn-icon" [routerLink]="['/matches', id()]"><i class="bi bi-broadcast" aria-hidden="true"></i> Live view</a>
         </div>
       </div>
 
       @if (!canEdit()) {
         <div class="alert alert-warning">Only the scorer who started this match or an organiser can score it. <a [routerLink]="['/matches', id()]">Open the live view</a>.</div>
+      }
+      @if (svc.restored()) {
+        <div class="alert alert-info d-flex flex-wrap align-items-center gap-2" role="status">
+          <span class="flex-grow-1">Balls scored before the page was closed were not saved yet. They have been restored and are being saved now.</span>
+          <button type="button" class="btn-close" aria-label="Dismiss" (click)="svc.restored.set(false)"></button>
+        </div>
       }
       @if (svc.error()) {
         <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
@@ -221,6 +233,105 @@ import { UiService } from '../../core/services/ui.service';
               </section>
             }
 
+            @if (wideOpen()) {
+              <app-modal title="Wide ball" width="460px" (closed)="closeWide()">
+                <div class="wide-pop">
+                  <p class="wp-note">1 run wide penalty is added automatically. Choose the runs the batters completed, or a boundary.</p>
+                  <div class="wp-keys" role="group" aria-label="Runs completed off the wide">
+                    @for (r of [0, 1, 2, 3, 4, 5]; track r) {
+                      <button type="button" class="wp-key" [class.on]="!wBoundary() && !wCustom() && wRuns() === r" [attr.aria-pressed]="!wBoundary() && !wCustom() && wRuns() === r" (click)="pickWide(r)">+{{ r }}</button>
+                    }
+                    <button type="button" class="wp-key four" [class.on]="wBoundary()" [attr.aria-pressed]="wBoundary()" (click)="pickWideBoundary()">4<small>boundary</small></button>
+                    <button type="button" class="wp-key" [class.on]="wCustom()" [attr.aria-pressed]="wCustom()" (click)="wCustom.set(true); wBoundary.set(false)">…<small>custom</small></button>
+                  </div>
+                  @if (wCustom()) {
+                    <label class="form-label small mt-2" for="wp-c">Runs completed (0–7)</label>
+                    <input id="wp-c" type="number" inputmode="numeric" min="0" max="7" class="form-control" [value]="wRuns()" (input)="wRuns.set(+val($event))">
+                  }
+
+                  <label class="wp-check mt-3"><input type="checkbox" class="form-check-input" [checked]="wWicket()" (change)="setWideWicket($any($event.target).checked)"> Wicket on this wide</label>
+                  @if (wWicket()) {
+                    <div class="row g-2 mt-1">
+                      <div class="col-sm-6"><label class="form-label small" for="wp-t">How out</label>
+                        <select id="wp-t" class="form-select" (change)="wType.set(toType(val($event)))">
+                          @for (t of wideDismissals(); track t) { <option [value]="t" [selected]="t === wType()">{{ t }}</option> }</select></div>
+                      @if (!strikerOnly()) {
+                        <div class="col-sm-6"><label class="form-label small" for="wp-o">Batter out</label>
+                          <select id="wp-o" class="form-select" (change)="wOut.set(val($event))">
+                            <option value="" [selected]="!wOut()">{{ playerName(s(), inn().striker) }} (striker)</option>
+                            <option [value]="inn().nonStriker ?? ''" [selected]="!!wOut() && wOut() === inn().nonStriker">{{ playerName(s(), inn().nonStriker) }} (non-striker)</option></select></div>
+                      }
+                      @if (needsFielder()) {
+                        <div class="col-sm-6"><label class="form-label small" for="wp-f">{{ wType() === 'stumped' ? 'Wicket-keeper' : 'Fielder' }}</label>
+                          <select id="wp-f" class="form-select" (change)="wFielder.set(val($event))"><option value="">Choose…</option>
+                            @for (p of fielders(); track p.id) { <option [value]="p.id" [selected]="p.id === wFielder()">{{ p.name }}{{ p.sub ? ' (sub)' : '' }}</option> }</select></div>
+                      }
+                    </div>
+                  }
+
+                  <div class="wp-total" aria-live="polite">
+                    <span class="ball extra">{{ wWicket() ? 'W+' : '' }}{{ wideTotal() }}WD</span>
+                    <div>
+                      <strong>{{ wideTotal() }} wide{{ wideTotal() === 1 ? '' : 's' }}</strong>
+                      <span class="d-block small text-muted-npl">1 penalty + {{ wRunsSafe() }} {{ wBoundary() ? 'boundary' : 'run' + (wRunsSafe() === 1 ? '' : 's') }} · team +{{ wideTotal() }}, bowler +{{ wideTotal() }}, batter 0 · not a legal ball</span>
+                      <span class="d-block small text-muted-npl">{{ wideStrike() }}</span>
+                    </div>
+                  </div>
+                  @if (wideIssue(); as msg) { <div class="alert alert-warning py-2 small mb-0 mt-2" role="alert">{{ msg }}</div> }
+                </div>
+                <div footer class="d-flex gap-2 w-100">
+                  <button type="button" class="btn btn-outline-secondary flex-fill" (click)="closeWide()">Cancel</button>
+                  <button type="button" class="btn btn-accent flex-fill" [disabled]="!!wideIssue()" (click)="confirmWide()">Confirm {{ wideTotal() }}WD</button>
+                </div>
+              </app-modal>
+            }
+
+            @if (editOpen()) {
+              <app-modal title="Edit a ball" width="520px" (closed)="editOpen.set(false)">
+                <div class="wide-pop">
+                  <p class="wp-note">Pick the ball to correct. Its batters, bowler and any wicket stay the same; every later ball is checked again. To change a legal ball into a wide or no-ball, use Undo.</p>
+                  <ol class="balls mb-2" aria-label="Recent balls">
+                    @for (d of editable(); track d.seq) {
+                      <li><button type="button" [class]="'ball ' + ballClass(d)" [class.picked]="eSeq() === d.seq" [attr.aria-pressed]="eSeq() === d.seq"
+                        [attr.aria-label]="'Over ' + (d.over + 1) + ': ' + chip(d)" (click)="pickEdit(d)">{{ chip(d) }}</button></li>
+                    }
+                  </ol>
+                  @if (editBallSel(); as d) {
+                    <p class="small mb-2"><strong>Over {{ d.over + 1 }}</strong> · {{ playerName(s(), d.bowler) }} to {{ playerName(s(), d.striker) }}
+                      @if (d.wicket) { · <span class="text-danger">wicket: {{ playerName(s(), d.wicket.playerOutId) }} {{ d.wicket.type }}</span> }</p>
+                    <div class="seg mb-2" role="group" aria-label="Type of delivery">
+                      @for (e of editTypes(); track e.v) {
+                        <button type="button" [class.on]="eExtra() === e.v" [attr.aria-pressed]="eExtra() === e.v" (click)="setEditExtra(e.v)">{{ e.l }}</button>
+                      }
+                    </div>
+                    @if (eExtra() === 'noball') {
+                      <div class="seg mb-2" role="group" aria-label="Where the runs came from">
+                        <button type="button" [class.on]="eSource() === 'bat'" (click)="eSource.set('bat')">Off the bat</button>
+                        <button type="button" [class.on]="eSource() === 'bye'" (click)="eSource.set('bye')">Byes</button>
+                        <button type="button" [class.on]="eSource() === 'legbye'" (click)="eSource.set('legbye')">Leg byes</button>
+                      </div>
+                    }
+                    <div class="wp-keys" role="group" aria-label="Runs">
+                      @for (r of [0, 1, 2, 3, 4, 5, 6, 7]; track r) {
+                        <button type="button" class="wp-key" [class.on]="!eBoundary() && eRuns() === r" (click)="eRuns.set(r); eBoundary.set(false)">{{ eExtra() === 'wide' ? '+' : '' }}{{ r }}</button>
+                      }
+                      <button type="button" class="wp-key four" [class.on]="eBoundary() && eRuns() === 4" (click)="eRuns.set(4); eBoundary.set(true)">4<small>boundary</small></button>
+                      @if (editSixOk()) {
+                        <button type="button" class="wp-key six" [class.on]="eBoundary() && eRuns() === 6" (click)="eRuns.set(6); eBoundary.set(true)">6<small>boundary</small></button>
+                      }
+                    </div>
+                    @if (eError()) { <div class="alert alert-warning py-2 small mb-0 mt-2" role="alert">{{ eError() }}</div> }
+                  } @else {
+                    <p class="small text-muted-npl mb-0">Tap a ball above.</p>
+                  }
+                </div>
+                <div footer class="d-flex gap-2 w-100">
+                  <button type="button" class="btn btn-outline-secondary flex-fill" (click)="editOpen.set(false)">Cancel</button>
+                  <button type="button" class="btn btn-accent flex-fill" [disabled]="eSeq() === null" (click)="confirmEdit()">Save correction</button>
+                </div>
+              </app-modal>
+            }
+
             @if (st.phase === 'live' && canEdit()) {
               <section class="panel mt-3">
                 <details class="panel-body">
@@ -301,6 +412,53 @@ export class ScoreComponent implements OnInit, OnDestroy {
   readonly nextBowler = signal('');
   readonly revOvers = signal(10);
   readonly revTarget = signal(1);
+
+  // Edit-ball popup (score correction of one of the last balls of the innings in progress).
+  readonly editOpen = signal(false);
+  readonly eSeq = signal<number | null>(null);
+  readonly eExtra = signal<ExtraType>('none');
+  readonly eRuns = signal(0);
+  readonly eBoundary = signal(false);
+  readonly eSource = signal<'bat' | 'bye' | 'legbye'>('bat');
+  readonly eError = signal('');
+  readonly editable = computed(() => this.inn().deliveries.filter((d) => d.kind === 'ball').slice(-12));
+  readonly editBallSel = computed(() => { const q = this.eSeq(); return q === null ? null : this.inn().deliveries[q] ?? null; });
+  readonly editTypes = computed(() => {
+    const d = this.editBallSel();
+    if (!d) return [];
+    return d.legal
+      ? [{ v: 'none' as ExtraType, l: 'Normal' }, { v: 'bye' as ExtraType, l: 'Bye' }, { v: 'legbye' as ExtraType, l: 'Leg bye' }]
+      : [{ v: 'wide' as ExtraType, l: 'Wide' }, { v: 'noball' as ExtraType, l: 'No ball' }];
+  });
+  readonly editSixOk = computed(() => this.eExtra() === 'none' || (this.eExtra() === 'noball' && this.eSource() === 'bat'));
+  /** Guards against an accidental double tap recording the same ball twice. */
+  private lastTap = 0;
+
+  // Wide popup: 1 penalty run + runs completed (MCC Law 22). All of it is wides.
+  readonly wideOpen = signal(false);
+  readonly wRuns = signal(0);
+  readonly wBoundary = signal(false);
+  readonly wCustom = signal(false);
+  readonly wWicket = signal(false);
+  readonly wError = signal('');
+  readonly wRunsSafe = computed(() => { const r = this.wRuns(); return Number.isFinite(r) ? r : 0; });
+  readonly wideTotal = computed(() => 1 + this.wRunsSafe());
+  readonly wideDismissals = computed(() => allowedDismissals('wide', this.freeHit()));
+  readonly wideStrike = computed(() => {
+    if (this.wBoundary()) return 'Boundary: the batters stay at their ends.';
+    return this.wRunsSafe() % 2 === 1 ? 'Odd runs completed: the batters change ends.' : 'The striker keeps the strike.';
+  });
+  readonly wideIssue = computed(() => {
+    const r = this.wRuns();
+    if (!Number.isInteger(r) || r < 0 || r > 7) return 'Enter whole runs from 0 to 7.';
+    if (this.wWicket()) {
+      const t = this.wType();
+      if (this.wBoundary()) return 'A wide that reaches the boundary cannot also be a wicket.';
+      if (STRIKER_ONLY.includes(t) && r > 0) return `No runs can be completed when the batter is ${t}. Choose +0.`;
+      if (t === 'stumped' && !this.wFielder()) return 'Pick the wicket-keeper.';
+    }
+    return this.wError();
+  });
 
   readonly canEdit = computed(() => {
     const rec = this.svc.record();
@@ -396,6 +554,10 @@ export class ScoreComponent implements OnInit, OnDestroy {
   toType(v: string): DismissalType { return v as DismissalType; }
 
   setExtra(x: ExtraType): void {
+    if (x === 'wide') {
+      this.openWide();
+      return;
+    }
     this.extra.set(x);
     const ok = allowedDismissals(x, this.freeHit());
     if (!ok.includes(this.wType())) this.wType.set(ok[0]);
@@ -407,7 +569,53 @@ export class ScoreComponent implements OnInit, OnDestroy {
     if (on && !this.allowed().includes(this.wType())) this.wType.set(this.allowed()[0]);
   }
 
+  /** True (and ignored) when a scoring button is hit again within 400 ms: a double tap, not a second ball. */
+  private doubleTap(): boolean {
+    const now = Date.now();
+    const dup = now - this.lastTap < 400;
+    if (!dup) this.lastTap = now;
+    return dup;
+  }
+
+  openEdit(): void {
+    const list = this.editable();
+    this.eError.set('');
+    this.eSeq.set(null);
+    if (list.length) this.pickEdit(list[list.length - 1]);
+    this.editOpen.set(true);
+  }
+
+  pickEdit(d: Delivery): void {
+    this.eSeq.set(d.seq);
+    this.eExtra.set(d.extra);
+    this.eRuns.set(d.runs);
+    this.eBoundary.set(d.boundary);
+    this.eSource.set(d.runsSource === 'bye' || d.runsSource === 'legbye' ? d.runsSource : 'bat');
+    this.eError.set('');
+  }
+
+  setEditExtra(x: ExtraType): void {
+    this.eExtra.set(x);
+    if (this.eBoundary() && this.eRuns() === 6 && !this.editSixOk()) this.eBoundary.set(false);
+    this.eError.set('');
+  }
+
+  confirmEdit(): void {
+    const seq = this.eSeq();
+    if (seq === null) return;
+    const input: BallInput = { extra: this.eExtra(), runs: this.eRuns(), boundary: this.eBoundary() };
+    if (this.eExtra() === 'noball') input.runsSource = this.eSource();
+    if (this.svc.act((d) => editBall(d, seq, input))) {
+      this.editOpen.set(false);
+      this.ui.toast('Ball corrected. All totals have been recalculated.', 'success');
+    } else {
+      this.eError.set(this.svc.error() ?? 'This correction is not possible.');
+      this.svc.error.set(null);
+    }
+  }
+
   score(runs: number, boundary = false): void {
+    if (this.doubleTap()) return;
     const i = this.inn();
     const ball: BallInput = { extra: this.extra(), runs, boundary };
     if (this.extra() === 'noball') ball.runsSource = this.nbSource();
@@ -422,6 +630,60 @@ export class ScoreComponent implements OnInit, OnDestroy {
       this.wicketOn.set(false);
       this.wOut.set('');
       this.wFielder.set('');
+    }
+  }
+
+  openWide(): void {
+    this.wRuns.set(0);
+    this.wBoundary.set(false);
+    this.wCustom.set(false);
+    this.wError.set('');
+    this.setWideWicket(this.wicketOn());
+    this.wideOpen.set(true);
+  }
+
+  closeWide(): void {
+    this.wideOpen.set(false);
+    this.wError.set('');
+  }
+
+  pickWide(r: number): void {
+    this.wRuns.set(r);
+    this.wBoundary.set(false);
+    this.wCustom.set(false);
+    this.wError.set('');
+  }
+
+  pickWideBoundary(): void {
+    this.wRuns.set(4);
+    this.wBoundary.set(true);
+    this.wCustom.set(false);
+    this.wError.set('');
+  }
+
+  setWideWicket(on: boolean): void {
+    this.wWicket.set(on);
+    const ok = this.wideDismissals();
+    if (on && !ok.includes(this.wType())) this.wType.set(ok[0]);
+  }
+
+  confirmWide(): void {
+    if (this.wideIssue() || this.doubleTap()) return;
+    const i = this.inn();
+    const ball: BallInput = { extra: 'wide', runs: this.wRunsSafe(), boundary: this.wBoundary() };
+    if (this.wWicket()) {
+      const type = this.wType();
+      const out = STRIKER_ONLY.includes(type) ? i.striker! : this.wOut() || i.striker!;
+      ball.wicket = { type, playerOutId: out, fielderId: this.wFielder() || null };
+    }
+    if (this.svc.act((d) => recordBall(d, ball))) {
+      this.wideOpen.set(false);
+      this.extra.set('none');
+      this.wicketOn.set(false);
+      this.wOut.set('');
+      this.wFielder.set('');
+    } else {
+      this.wError.set(this.svc.error() ?? 'This wide could not be recorded.');
     }
   }
 

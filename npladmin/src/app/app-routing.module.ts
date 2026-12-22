@@ -12,6 +12,8 @@ const t = (page: string) => `${page} | NPL Admin`;
  * Old URLs from the previous admin app redirect to their new pages.
  */
 const routes: Routes = [
+  // Read-only audience screen for projector / TV (public data only, no login, no admin layout).
+  { path: 'auction/display', title: 'Live Auction | NPL', loadComponent: () => import('./pages/auction-display/auction-display.component').then((m) => m.AuctionDisplayComponent) },
   { path: 'login', title: t('Sign in'), canActivate: [LoginPageGuard], loadComponent: () => import('./pages/login/login.component').then((m) => m.LoginComponent) },
   {
     path: '',

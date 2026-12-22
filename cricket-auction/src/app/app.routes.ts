@@ -15,7 +15,7 @@ export const routes: Routes = [
   { path: 'fixtures', title: title('Fixtures'), loadComponent: () => import('./pages/fixtures/fixtures.component').then((m) => m.FixturesComponent) },
   // Results now live in a tab on the Live page; keep old links working.
   { path: 'results', redirectTo: () => '/live?tab=results' },
-  { path: 'live', title: title('Live scores'), loadComponent: () => import('./pages/live/live.component').then((m) => m.LiveComponent) },
+  { path: 'live', title: title('Match centre'), loadComponent: () => import('./pages/live/live.component').then((m) => m.LiveComponent) },
   { path: 'live/:id', title: title('Scorecard'), loadComponent: () => import('./pages/live-match/live-match.component').then((m) => m.LiveMatchComponent) },
   // The points table now lives in a tab on the Live page; keep old links working.
   { path: 'points-table', redirectTo: () => '/live?tab=points-table' },
