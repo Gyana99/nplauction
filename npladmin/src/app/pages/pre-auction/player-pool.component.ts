@@ -1,7 +1,7 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { PoolPlayer } from '../../core/services/auction-pool.service';
 import { AvatarComponent } from '../../shared/avatar.component';
@@ -132,7 +132,6 @@ const LABEL = { available: 'Available', live: 'Live', sold: 'Sold', unsold: 'Uns
   `,
 })
 export class PlayerPoolComponent extends PoolPage implements OnDestroy {
-  private readonly router = inject(Router);
   private readonly branding = inject(BrandingService);
   protected readonly label = LABEL;
   protected readonly onBlock = computed(() => this.players().find((p) => p.state === 'live') ?? null);
@@ -170,7 +169,7 @@ export class PlayerPoolComponent extends PoolPage implements OnDestroy {
     return s === 'all' || (s === 'excluded' ? out : p.state === s && !out);
   }
 
-  /** Puts the player up (the server checks every rule again) and opens the auction page, which shows them on the block. */
+  /** Puts the player up (the server checks every rule again) and stays on this page; the auction page and all screens follow by themselves. */
   async start(p: PoolPlayer): Promise<void> {
     if (p.state === 'unsold') { this.price.set(p.base_price); this.reauction.set(p); return; }
     const text = `${p.registration_no} · ${p.category_name} · base price ${p.base_price.toLocaleString('en-IN')}`;
@@ -188,7 +187,13 @@ export class PlayerPoolComponent extends PoolPage implements OnDestroy {
   private putUp(p: PoolPlayer, price?: number): void {
     this.busy.set(true);
     this.api.start(p.id, price).pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: () => { pingDisplays(); void this.router.navigateByUrl('/auction'); },
+      next: () => {
+        pingDisplays();
+        // Shown at once, so no second player can be started before the list is loaded again.
+        this.players.update((l) => l.map((x) => (x.id === p.id ? { ...x, state: 'live' as const } : x)));
+        this.ui.toast(`${p.name} is live in the auction`);
+        this.load();
+      },
       error: (e) => { this.ui.error('Auction not started', this.ui.apiMessage(e)); this.load(); },
     });
   }

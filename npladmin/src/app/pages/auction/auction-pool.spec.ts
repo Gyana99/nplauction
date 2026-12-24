@@ -199,7 +199,7 @@ describe('Auction pool', () => {
     expect(c.picked().length).toBe(0);
   });
 
-  it('PRE-04 pool: start a player from the list, then the auction page opens; refused or cancelled stays here', async () => {
+  it('PRE-04 pool: start a player from the list, the page stays open and shows who is live; refused or cancelled starts nobody', async () => {
     const { el, settle } = await pre(PlayerPoolComponent);
     const go = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
     const starts = () => Array.from(el.querySelectorAll('tbody button')).filter((b) => b.textContent!.includes('Start auction')) as HTMLButtonElement[];
@@ -211,11 +211,14 @@ describe('Auction pool', () => {
     pool['start'].and.returnValue(throwError(() => ({ status: 409, error: { message: 'Busy' } })));
     starts()[0].click(); await settle();
     expect(ui['error']).toHaveBeenCalledWith('Auction not started', 'Busy');
-    expect(go).not.toHaveBeenCalled();
+    expect(el.querySelector('.alert-info')).toBeNull();
     pool['start'].and.returnValue(of({ status: true, data: pp(1) }));
+    pool['players'].and.returnValue(of({ status: true, season: 2026, data: [pp(1, { state: 'live' }), pp(5)] }));
     starts()[0].click(); await settle();
     expect(pool['start'].calls.mostRecent().args).toEqual([1, undefined]);
-    expect(go).toHaveBeenCalledWith('/auction');
+    expect(go).not.toHaveBeenCalled();
+    expect(el.querySelector('.alert-info')!.textContent).toContain('Player 1');
+    expect(starts().map((b) => b.disabled)).toEqual([true]); // one player at a time
   });
 
   it('PRE-05 pool: an unsold player is re-auctioned with a new base price; a finished category offers the next', async () => {
@@ -228,7 +231,7 @@ describe('Auction pool', () => {
     type(el.querySelector('#re-price')!, '60'); await settle();
     btn(el.querySelector('app-modal')!, 'Start auction').click(); await settle();
     expect(pool['start']).toHaveBeenCalledOnceWith(4, 60);
-    expect(go).toHaveBeenCalledWith('/auction');
+    expect(go).not.toHaveBeenCalled();
     c.categories.set([cat(1, 'Icon', { available: 0, remaining: 0, sold: 2 }), cat(2, 'Bowlers')]); c.choose(1); await settle();
     expect(el.textContent).toContain('all players in this category have been auctioned');
     btn(el, 'Next category: Bowlers').click(); await settle();
