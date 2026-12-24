@@ -2,6 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { environment } from 'src/environments/environment';
+import { KEEP_PAGE } from '../core/services/presentation.service';
 import { AuthService } from './auth.service';
 
 /**
@@ -18,7 +19,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(request).pipe(
     catchError((err: HttpErrorResponse) => {
-      if (isApi && !isLogin && err.status === 401) {
+      if (isApi && !isLogin && err.status === 401 && !req.context.get(KEEP_PAGE)) {
         auth.logout('expired');
       }
       return throwError(() => err);

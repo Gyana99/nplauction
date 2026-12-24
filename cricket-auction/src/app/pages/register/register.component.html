@@ -1,5 +1,5 @@
 <app-page-header title="Player Registration"
-  [subtitle]="'Register for ' + site.brand + ' (' + site.season + '). Fields marked * are required.'" />
+  [subtitle]="'Register for ' + site().brand + ' (' + site().season + '). Fields marked * are required.'" />
 
 <section class="section-sm section-surface">
   <div class="container reg-container">
@@ -36,7 +36,7 @@
       <div class="form-section text-center">
         <i class="bi bi-lock display-5 text-muted" aria-hidden="true"></i>
         <h2 class="mt-3">Registrations are closed</h2>
-        <p class="text-muted-npl">Registrations for {{ site.season }} are not open right now. Please check back later.</p>
+        <p class="text-muted-npl">Registrations for {{ site().season }} are not open right now. Please check back later.</p>
       </div>
     } @else {
       <!-- ===== Stepper ===== -->

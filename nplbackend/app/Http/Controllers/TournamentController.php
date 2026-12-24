@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AuctionPresentation;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -82,6 +83,7 @@ class TournamentController extends Controller
         } else {
             $id = DB::table('tournaments')->insertGetId($data + ['created_by' => (int) $request->input('adminid')]);
         }
+        AuctionPresentation::contentChanged();
         return response()->json(['status' => true, 'message' => 'Tournament saved', 'data' => DB::table('tournaments')->find($id)]);
     }
 }

@@ -1,0 +1,30 @@
+// Pre-auction pages. --c is the colour of the category.
+.cat-tag {
+  display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+  border: 1px solid var(--c); color: var(--bs-body-color); background: color-mix(in srgb, var(--c) 14%, transparent); overflow-wrap: break-word;
+  &::before { content: ''; flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.5); }
+}
+.badge-soft {
+  &.available { background: var(--npl-green-soft); color: $npl-green-600; }
+  &.live { background: #d32f2f; color: #fff; }
+  &.excluded { background: rgba($npl-muted, 0.15); color: var(--npl-muted); }
+}
+[data-bs-theme='dark'] .badge-soft { &.available, &.sold, &.approved { color: #5fd69a; } }
+
+// Category summary cards (pool page)
+.pool-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 0.75rem; }
+.pool-card {
+  text-align: left; color: inherit; padding: 0.8rem 1rem; border-radius: $npl-radius; background: var(--npl-card); border: 1px solid var(--bs-border-color); border-left: 5px solid var(--c);
+  &.on { box-shadow: 0 0 0 2px var(--npl-orange); }
+  &.off { opacity: 0.65; }
+  > strong { display: block; overflow-wrap: anywhere; }
+  dl { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 0 0.4rem; margin: 0.5rem 0 0; font-size: 0.68rem; text-align: center; }
+  dl div { display: flex; flex-direction: column-reverse; }
+  dt { font-weight: 500; color: var(--npl-muted); }
+  dd { margin: 0; font-family: $npl-font-display; font-weight: 800; font-size: 1.35rem; line-height: 1; }
+}
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.65rem 1.25rem; background: var(--npl-orange-soft); border-bottom: 1px solid var(--bs-border-color-translucent); }
+
+.table-npl .form-check-input[type='checkbox']:not([role='switch']) { border-color: var(--npl-muted); }
+// Screen-reader-only headings are positioned: keep them inside the scrolling table, or the page gets wider on phones.
+.panel > .table-responsive { position: relative; }

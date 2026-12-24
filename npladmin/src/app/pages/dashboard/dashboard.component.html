@@ -125,16 +125,19 @@
       <div class="panel-head"><h2>Organising committee</h2></div>
       <div class="panel-body">
         <div class="row g-3">
-          @for (o of organisers; track o.name) {
+          @for (o of organisers(); track o.id) {
             <div class="col-md-4">
               <div class="d-flex align-items-center gap-3">
-                <app-avatar [src]="o.photo" [name]="o.name" size="lg" />
+                <app-avatar [src]="o.photo ? api.img.organiser + o.photo : null" [name]="o.name" size="lg" />
                 <div class="min-w-0">
                   <strong class="d-block text-truncate">{{ o.name }}</strong>
-                  <a class="small" [href]="'tel:+91' + o.phone"><i class="bi bi-telephone" aria-hidden="true"></i> {{ o.phone }}</a>
+                  <span class="small text-muted-npl d-block">{{ o.designation }}</span>
+                  @if (o.phone) { <a class="small" [href]="'tel:' + (o.phone.startsWith('+') ? '' : '+91') + o.phone"><i class="bi bi-telephone" aria-hidden="true"></i> {{ o.phone }}</a> }
                 </div>
               </div>
             </div>
+          } @empty {
+            <p class="col-12 text-muted-npl mb-0">No organisers yet. Add them in Settings.</p>
           }
         </div>
       </div>

@@ -61,7 +61,6 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
   `,
 })
 export class ContactComponent {
-  protected readonly site = SITE;
   protected open = 0;
   protected readonly cards = [
     { icon: 'bi-geo-alt', tone: '', label: 'Venue', value: SITE.contact.venue, href: '' },

@@ -13,6 +13,8 @@ export interface AuctionLivePlayer {
   photo: string | null;
   role: string | null;
   category: string | null;
+  /** The auction category of this season (not the free text from the registration form). */
+  auctionCategory?: { name: string; color: string } | null;
   battingStyle: string | null;
   bowlingStyle: string | null;
   previousTeam: string | null;

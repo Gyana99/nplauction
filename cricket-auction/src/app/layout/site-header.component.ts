@@ -2,7 +2,7 @@ import { Component, HostListener, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
-import { SITE } from '../core/config/site-content';
+import { BrandingService } from '../core/services/branding.service';
 import { ThemeService } from '../core/services/theme.service';
 import { PlayerAuthService } from '../core/services/player-auth.service';
 
@@ -16,7 +16,7 @@ interface NavItem { label: string; path: string; exact?: boolean; }
   styleUrl: './site-header.component.scss',
 })
 export class SiteHeaderComponent {
-  protected readonly site = SITE;
+  protected readonly brand = inject(BrandingService);
   protected readonly theme = inject(ThemeService);
   protected readonly playerAuth = inject(PlayerAuthService);
   protected readonly menuOpen = signal(false);

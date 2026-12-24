@@ -99,6 +99,15 @@ class AuctionLive
         }
     }
 
+    /** The player's auction category this season: name and colour. */
+    private static function auctionCategory(int $playerId): ?array
+    {
+        if (!AuctionPool::installed()) return null;
+        $c = DB::table('player_auction_categories as m')->join('auction_categories as c', 'c.id', '=', 'm.category_id')
+            ->where('m.player_id', $playerId)->where('m.season_year', AuctionPool::season())->first(['c.name', 'c.color']);
+        return $c ? ['name' => $c->name, 'color' => $c->color] : null;
+    }
+
     /** Public payload for the display. */
     public static function payload(): array
     {
@@ -131,6 +140,7 @@ class AuctionLive
                     'photo' => $p->photo ?: null,
                     'role' => $p->type_of_player ?: null,
                     'category' => $p->category ?: null,
+                    'auctionCategory' => self::auctionCategory((int) $p->id),
                     'battingStyle' => $p->batting_style ?: null,
                     'bowlingStyle' => $p->bowling_style ?: null,
                     'previousTeam' => $p->previous_team ?: null,

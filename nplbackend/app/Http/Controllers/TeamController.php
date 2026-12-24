@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\File;
 use App\Support\Settings;
 use App\Support\AuctionLive;
+use App\Support\AuctionPool;
+use App\Support\AuctionPresentation;
+use App\Support\ImageStore;
 
 class TeamController extends Controller
 {
@@ -24,32 +26,37 @@ class TeamController extends Controller
             'woner_name'   => 'required|string|max:200',
             'logo'         => 'required|string',
             'woner_image'  => 'required|string',
-        ]);
+        ] + self::PROFILE_RULES);
 
         if ($validator->fails()) {
             return response()->json([
                 'status' => false,
+                'message' => $validator->errors()->first(),
                 'errors' => $validator->errors()
             ], 422);
         }
 
-        // ✅ SAVE LOGO IMAGE
-        $logoPath = $this->saveBase64Image($request->logo, 'uploads/logo');
-
-        // ✅ SAVE OWNER IMAGE
-        $ownerPath = $this->saveBase64Image($request->woner_image, 'uploads/owner');
+        // ✅ SAVE LOGO AND OWNER IMAGES
+        $logo = ImageStore::saveDataUrl($request->logo, 'logo');
+        if (!$logo['ok']) return $this->imageError('logo', 'Team logo: ' . $logo['error']);
+        $owner = ImageStore::saveDataUrl($request->woner_image, 'owner');
+        if (!$owner['ok']) {
+            ImageStore::delete($logo['file'], 'logo');
+            return $this->imageError('woner_image', 'Owner photo: ' . $owner['error']);
+        }
 
         // ✅ INSERT INTO DATABASE
         $team = DB::table('team')->insert([
             'team_name'   => $request->team_name,
             'short_name'  => $request->short_name,
             'woner_name'  => $request->woner_name,
-            'logo'        => $logoPath,
-            'woner_image' => $ownerPath,
+            'logo'        => $logo['file'],
+            'woner_image' => $owner['file'],
             'status'      => 1,
             'created_at'  => Carbon::now()->toDateTimeString(),
             'created_by'  => $request->created_by,
-        ]);
+        ] + $this->profile($request) + ['display_order' => 1 + (int) DB::table('team')->max('display_order')]);
+        AuctionPresentation::contentChanged();
 
         return response()->json([
             'status' => true,
@@ -59,8 +66,8 @@ class TeamController extends Controller
     public function viewTeam()
     {
         $teams = DB::table('team')
-            ->orderBy('created_at', 'DESC')
-            ->orderBy('id', 'DESC')
+            ->orderBy('display_order')
+            ->orderBy('id')
             ->get();
 
         return response()->json([
@@ -80,13 +87,24 @@ class TeamController extends Controller
             ], 404);
         }
 
+        $validator = Validator::make($request->all(), [
+            'team_name'  => 'required|string|max:100',
+            'short_name' => 'required|string|max:50',
+            'woner_name' => 'required|string|max:200',
+        ] + self::PROFILE_RULES);
+        if ($validator->fails()) {
+            return response()->json(['status' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
         /* =============================
        HANDLE LOGO
             ============================== */
         $logo = $team->logo;
 
         if ($request->logo && str_contains($request->logo, 'base64')) {
-            $logo = $this->saveBase64Image($request->logo, 'uploads/logo');
+            $img = ImageStore::saveDataUrl($request->logo, 'logo');
+            if (!$img['ok']) return $this->imageError('logo', 'Team logo: ' . $img['error']);
+            $logo = $img['file'];
         }
 
         /* =============================
@@ -95,7 +113,9 @@ class TeamController extends Controller
         $ownerImage = $team->woner_image;
 
         if ($request->woner_image && str_contains($request->woner_image, 'base64')) {
-            $ownerImage = $this->saveBase64Image($request->woner_image, 'uploads/owner');
+            $img = ImageStore::saveDataUrl($request->woner_image, 'owner');
+            if (!$img['ok']) return $this->imageError('woner_image', 'Owner photo: ' . $img['error']);
+            $ownerImage = $img['file'];
         }
 
         /* =============================
@@ -109,7 +129,8 @@ class TeamController extends Controller
             'woner_image' => $ownerImage,
             'updated_at'  => Carbon::now()->toDateTimeString(),
             'created_by'  => $request->created_by,
-        ]);
+        ] + $this->profile($request));
+        AuctionPresentation::contentChanged();
 
         return response()->json([
             'status' => true,
@@ -149,29 +170,32 @@ class TeamController extends Controller
         ]);
     }
 
-    private function saveBase64Image($base64Image, $folder)
+    /** Optional presentation details of a team (all may be left out by older clients). */
+    private const PROFILE_RULES = [
+        'owner_designation'    => 'nullable|string|max:80',
+        'tagline'              => 'nullable|string|max:160',
+        'theme_color'          => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        'display_order'        => 'nullable|integer|min:0|max:9999',
+        'show_in_presentation' => 'nullable|boolean',
+    ];
+
+    /** Only the fields that were sent, so older clients never clear them. */
+    private function profile(Request $request): array
     {
-        // extract image type
-        preg_match('/data:image\/(.*?);base64/', $base64Image, $match);
-        $extension = $match[1] ?? 'png';
-
-        // remove base64 header
-        $image = preg_replace('/^data:image\/.*;base64,/', '', $base64Image);
-        $image = base64_decode($image);
-
-        // create filename
-        $fileName = Str::random(20) . '.' . $extension;
-        $path = storage_path($folder);;
-        // return $path ;
-
-        if (!file_exists($path)) {
-            mkdir($path, 0777, true);
+        $data = [];
+        foreach (['owner_designation', 'tagline', 'theme_color'] as $f) {
+            if ($request->has($f)) $data[$f] = trim((string) $request->input($f)) ?: null;
         }
-
-        file_put_contents($path . '/' . $fileName, $image);
-
-        return  $fileName;
+        if ($request->filled('display_order')) $data['display_order'] = (int) $request->input('display_order');
+        if ($request->filled('show_in_presentation')) $data['show_in_presentation'] = (int) $request->boolean('show_in_presentation');
+        return $data;
     }
+
+    private function imageError(string $field, string $message)
+    {
+        return response()->json(['status' => false, 'message' => $message, 'errors' => [$field => [$message]]], 422);
+    }
+
     public function mypointandhistry(Request $request)
     {
         $id = $request->input('adminid');
@@ -403,8 +427,10 @@ class TeamController extends Controller
         $bidAmount = (int) $request->bid_amount;
         $adminId   = (int) $request->input('admin', 0) ?: null;
 
+        AuctionLive::ensureTable();
         DB::beginTransaction();
         try {
+            $live = AuctionPool::lockLive();
             $player = DB::table('player_registration')->where('id', $playerId)->lockForUpdate()->first();
             if (!$player) {
                 DB::rollBack();
@@ -417,6 +443,10 @@ class TeamController extends Controller
             if ($player->auction_status === 'sold' || (int) $player->occupied_price > 0) {
                 DB::rollBack();
                 return response()->json(['status' => false, 'message' => $player->name . ' has already been sold.'], 409);
+            }
+            if ($blocked = AuctionPool::resultBlocked($live, $playerId)) {
+                DB::rollBack();
+                return response()->json(['status' => false, 'message' => $blocked], 409);
             }
 
             $team = DB::table('team')->where('id', $teamId)->lockForUpdate()->first();
@@ -451,10 +481,10 @@ class TeamController extends Controller
             DB::table('bid_history')->insert([
                 'player_id' => $playerId, 'team_id' => $teamId, 'amount' => $bidAmount,
                 'action' => 'sold', 'created_by' => $adminId,
-            ]);
-
-            DB::commit();
+            ] + AuctionPool::attempt($playerId, $player->base_price));
+            // Before the commit: the auction stays locked until the screens show this result.
             AuctionLive::sold($playerId, $teamId, $bidAmount, $adminId);
+            DB::commit();
 
             return response()->json([
                 'status' => true,
@@ -478,26 +508,36 @@ class TeamController extends Controller
     function markUnsold(Request $request)
     {
         $id = (int) $request->input('player_id');
-        $player = DB::table('player_registration')->where('id', $id)->first();
-        if (!$player || (int) $player->status !== 1) {
-            return response()->json(['status' => false, 'message' => 'Approved player not found'], 404);
-        }
-        if ($player->auction_status === 'sold') {
-            return response()->json(['status' => false, 'message' => 'Player is already sold; undo the sale first.'], 409);
-        }
-        DB::table('player_registration')->where('id', $id)->update(['auction_status' => 'unsold', 'updated_at' => Carbon::now()->toDateTimeString()]);
-        DB::table('bid_history')->insert(['player_id' => $id, 'action' => 'unsold', 'created_by' => (int) $request->input('admin', 0) ?: null]);
-        AuctionLive::unsold($id, (int) $request->input('admin', 0) ?: null);
+        AuctionLive::ensureTable();
+        return DB::transaction(function () use ($id, $request) {
+            $live = AuctionPool::lockLive();
+            $player = DB::table('player_registration')->where('id', $id)->lockForUpdate()->first();
+            if (!$player || (int) $player->status !== 1) {
+                return response()->json(['status' => false, 'message' => 'Approved player not found'], 404);
+            }
+            if ($player->auction_status === 'sold') {
+                return response()->json(['status' => false, 'message' => 'Player is already sold; undo the sale first.'], 409);
+            }
+            if ($blocked = AuctionPool::resultBlocked($live, $id)) {
+                return response()->json(['status' => false, 'message' => $blocked], 409);
+            }
+            DB::table('player_registration')->where('id', $id)->update(['auction_status' => 'unsold', 'updated_at' => Carbon::now()->toDateTimeString()]);
+            DB::table('bid_history')->insert(['player_id' => $id, 'action' => 'unsold', 'created_by' => (int) $request->input('admin', 0) ?: null]
+                + AuctionPool::attempt($id, $player->base_price));
+            AuctionLive::unsold($id, (int) $request->input('admin', 0) ?: null);
 
-        return response()->json(['status' => true, 'message' => $player->name . ' marked unsold']);
+            return response()->json(['status' => true, 'message' => $player->name . ' marked unsold']);
+        });
     }
 
     /** Reverse a sale: refund the team purse and put the player back in the pool. */
     function undoSale(Request $request)
     {
         $id = (int) $request->input('player_id');
+        AuctionLive::ensureTable();
         DB::beginTransaction();
         try {
+            AuctionPool::lockLive();
             $player = DB::table('player_registration')->where('id', $id)->lockForUpdate()->first();
             if (!$player || $player->auction_status !== 'sold') {
                 DB::rollBack();
@@ -512,9 +552,9 @@ class TeamController extends Controller
             DB::table('bid_history')->insert([
                 'player_id' => $id, 'team_id' => $player->team, 'amount' => (int) $player->occupied_price,
                 'action' => 'undo', 'created_by' => (int) $request->input('admin', 0) ?: null,
-            ]);
-            DB::commit();
+            ] + AuctionPool::attempt($id, $player->base_price));
             AuctionLive::saleUndone($id, (int) $request->input('admin', 0) ?: null);
+            DB::commit();
             return response()->json(['status' => true, 'message' => 'Sale of ' . $player->name . ' reversed']);
         } catch (\Exception $e) {
             DB::rollBack();

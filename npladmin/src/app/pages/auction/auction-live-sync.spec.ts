@@ -14,6 +14,10 @@ import { Player, Team } from '../../core/models/models';
 import { AuctionDisplayComponent } from '../auction-display/auction-display.component';
 import { AuctionLiveFeed } from '../auction-display/auction-live';
 import { signal } from '@angular/core';
+import { NEVER } from 'rxjs';
+import { PresentationApiService } from '../../core/services/presentation.service';
+import { AuctionPoolService } from '../../core/services/auction-pool.service';
+import { provideRouter } from '@angular/router';
 
 /** Elements matching a selector as an array. */
 function all<T extends Element = Element>(root: Element, sel: string): T[] {
@@ -49,7 +53,10 @@ describe('ADM auction page → display', () => {
     const ui = { confirm: () => Promise.resolve(true), toast: jasmine.createSpy('toast'), error: jasmine.createSpy('error'), apiMessage: () => 'x' };
     TestBed.configureTestingModule({
       imports: [AuctionComponent],
-      providers: [provideHttpClient(), { provide: AdminApiService, useValue: api }, { provide: UiService, useValue: ui }],
+      providers: [provideHttpClient(), provideRouter([]), { provide: AdminApiService, useValue: api }, { provide: UiService, useValue: ui },
+        // No player categories in these tests: the page works from the full player list.
+        { provide: AuctionPoolService, useValue: { selector: () => NEVER } },
+        { provide: PresentationApiService, useValue: { get: () => NEVER } }],
     });
     // The embedded display gets a stand-in feed: no network in these tests.
     TestBed.overrideComponent(AuctionDisplayComponent, { set: { providers: [{ provide: AuctionLiveFeed, useValue: { state: signal(null), status: signal('live'), start: () => undefined } }] } });

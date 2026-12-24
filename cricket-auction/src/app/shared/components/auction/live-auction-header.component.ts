@@ -38,6 +38,7 @@ import { AuctionLiveFeed, AuctionLiveState } from '../../../core/services/auctio
                   </span>
                   <span class="min-w-0">
                     <strong class="name">{{ p.name }}</strong>
+                    @if (p.auctionCategory; as c) { <span class="cat" [style.--c]="c.color">{{ c.name }}</span> }
                     <span class="meta">@if (p.role) { {{ p.role }} · }Base {{ p.basePrice | number }}@if (p.reauction) { · <b>Re-auction</b> }</span>
                   </span>
                 </div>
@@ -97,6 +98,8 @@ import { AuctionLiveFeed, AuctionLiveState } from '../../../core/services/auctio
     .name { display: block; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.45rem; line-height: 1.05; text-transform: uppercase;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .meta { display: block; font-size: .8rem; color: #b6c3d8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cat { display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; font-size: .75rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cat::before { content: ''; flex: none; width: .6rem; height: .6rem; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(255,255,255,.6); }
     .meta b { color: #c7b3ff; font-weight: 700; }
 
     .price { text-align: center; display: flex; flex-direction: column; align-items: center; }

@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { UiService } from '../../core/services/ui.service';
 import { Player, Team } from '../../core/models/models';
-import { SQUAD_ROLES } from '../../core/config/organisers';
+import { SQUAD_ROLES } from '../../core/config/squad-roles';
 import { AvatarComponent } from '../../shared/avatar.component';
 
 /** Team owner: purse, squad and captain / vice-captain / wicket-keeper roles. */

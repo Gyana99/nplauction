@@ -33,6 +33,11 @@ $router->group(['prefix' => 'public'], function () use ($router) {
     $router->get('/auction/live', 'AuctionLiveController@show');
     $router->get('/auction/stream', 'AuctionLiveController@stream');
 
+    // Branding and the auction presentation (read-only)
+    $router->get('/branding', 'BrandingController@show');
+    $router->get('/presentation', 'PresentationController@show');
+    $router->get('/presentation/stream', 'PresentationController@stream');
+
     // Live scores, scorecards and standings (Run Count integration)
     $router->get('/live', 'ScoringController@publicList');
     $router->get('/live/{id:[A-Za-z0-9_-]{1,16}}', 'ScoringController@publicShow');
@@ -55,6 +60,7 @@ $router->group(['middleware' => 'cors'], function () use ($router) {
         $router->post('/viewTeam', 'TeamController@viewTeam');
         $router->post('/bidHistory', 'TeamController@bidHistory');
         $router->post('/getSettings', 'LeagueAdminController@getSettings');
+        $router->get('/organisers', 'OrganiserController@index');
 
         // Scoring, tournaments and statistics (read)
         $router->get('/scoring/matches', 'ScoringController@index');
@@ -78,6 +84,25 @@ $router->group(['middleware' => 'cors'], function () use ($router) {
         $router->post('/markUnsold', 'TeamController@markUnsold');
         $router->post('/undoSale', 'TeamController@undoSale');
         $router->post('/auction/live', 'AuctionLiveController@update');
+        $router->get('/presentation', 'PresentationController@admin');
+        $router->post('/presentation/control', 'PresentationController@control');
+        $router->post('/presentation/settings', 'PresentationController@settings');
+
+        // Pre-auction management: categories, categorisation, player pool
+        $router->get('/auction-categories', 'AuctionPoolController@categories');
+        $router->post('/auction-categories/save', 'AuctionPoolController@saveCategory');
+        $router->post('/auction-categories/status', 'AuctionPoolController@categoryStatus');
+        $router->post('/auction-categories/reorder', 'AuctionPoolController@reorderCategories');
+        $router->post('/auction-categories/delete', 'AuctionPoolController@deleteCategory');
+        $router->get('/auction-pool/players', 'AuctionPoolController@players');
+        $router->get('/auction-pool/players/{id:[0-9]+}/history', 'AuctionPoolController@history');
+        $router->post('/auction-pool/assign', 'AuctionPoolController@assign');
+        $router->post('/auction-pool/unassign', 'AuctionPoolController@unassign');
+        $router->post('/auction-pool/base-price', 'AuctionPoolController@basePrice');
+        $router->post('/auction-pool/eligibility', 'AuctionPoolController@eligibility');
+        $router->post('/auction-pool/include', 'AuctionPoolController@include');
+        $router->get('/auction-pool/selector', 'AuctionPoolController@selector');
+        $router->post('/auction-pool/start', 'AuctionPoolController@start');
     });
 
     // ---------------- Fixtures and tournaments: organiser, tournament manager ----------------
@@ -101,6 +126,11 @@ $router->group(['middleware' => 'cors'], function () use ($router) {
         $router->post('/giveAmount', 'TeamController@giveAmount');
 
         $router->post('/updateSettings', 'LeagueAdminController@updateSettings');
+        $router->post('/branding', 'BrandingController@save');
+        $router->post('/organisers/save', 'OrganiserController@save');
+        $router->post('/organisers/status', 'OrganiserController@status');
+        $router->post('/organisers/reorder', 'OrganiserController@reorder');
+        $router->post('/organisers/delete', 'OrganiserController@delete');
 
         $router->delete('/scoring/matches/{id:[A-Za-z0-9_-]{1,16}}', 'ScoringController@destroy');
         $router->post('/staff/list', 'StaffController@index');

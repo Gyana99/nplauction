@@ -23,7 +23,7 @@ const LIVE_POLL_MS = 15000;
   standalone: true,
   imports: [RouterLink, PageHeaderComponent, EmptyStateComponent, MatchListCardComponent, PointsTableComponent, CompletedMatchesComponent],
   template: `
-    <app-page-header title="Match centre" subtitle="Live scores, upcoming fixtures and full results from every NPL match, straight from the scorers.">
+    <app-page-header title="Match centre" subtitle="Live scores, upcoming fixtures and full results from every league match, straight from the scorers.">
       <a class="history-link" routerLink="/live" [queryParams]="{ tab: 'completed' }"><i class="bi bi-clock-history" aria-hidden="true"></i> View match history</a>
     </app-page-header>
     <section class="section-sm">

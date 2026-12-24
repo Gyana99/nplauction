@@ -1,13 +1,13 @@
 <main class="login-wrap">
   <section class="brand-side" aria-hidden="true">
-    <img src="assets/img/npl-logo.png" alt="" width="334" height="320">
-    <h1>NPL 6</h1>
-    <p>Narendrapur Prativa League · Season 5<br>Organiser &amp; team portal</p>
+    <img [src]="branding.logo()" alt="">
+    <h1>{{ branding.brand() }}</h1>
+    <p>@if (branding.subtitle(); as line) { {{ line }}<br> }Organiser &amp; team portal</p>
   </section>
 
   <section class="form-side">
     <form class="login-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-      <img class="d-lg-none mb-3" src="assets/img/npl-logo-sm.png" alt="NPL" width="64" height="61">
+      <img class="d-lg-none mb-3" [src]="branding.logoSmall()" [alt]="branding.brand()" style="width: 64px; height: 64px; object-fit: contain">
       <h2>Sign in</h2>
       <p class="text-muted-npl">Organisers, team owners and officials.</p>
 

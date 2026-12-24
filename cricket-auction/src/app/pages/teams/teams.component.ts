@@ -16,7 +16,7 @@ interface TeamView { team: Team; logo: string | null; squad: PublicPlayer[]; spe
   standalone: true,
   imports: [RouterLink, PageHeaderComponent, EmptyStateComponent, PlayerAvatarComponent],
   template: `
-    <app-page-header title="Teams" subtitle="The franchises competing for the NPL trophy, their owners and their squads." />
+    <app-page-header title="Teams" subtitle="The franchises competing for the trophy, their owners and their squads." />
     <section class="section-sm">
       <div class="container">
         @if (data() === undefined) {
@@ -37,7 +37,8 @@ interface TeamView { team: Team; logo: string | null; squad: PublicPlayer[]; spe
                       } @else { <span>{{ v.team.short_name.toUpperCase() }}</span> }
                     </div>
                     <h2 class="h4 mb-0 mt-3">{{ v.team.team_name }}</h2>
-                    <p class="small mb-0 text-white-50">Owner: {{ v.team.woner_name || 'To be announced' }}</p>
+                    @if (v.team.tagline) { <p class="small fst-italic mb-1">{{ v.team.tagline }}</p> }
+                    <p class="small mb-0 text-white-50">{{ v.team.owner_designation || 'Owner' }}: {{ v.team.woner_name || 'To be announced' }}</p>
                   </div>
                   <div class="p-3">
                     <div class="row text-center g-0 mb-3">

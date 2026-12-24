@@ -86,6 +86,8 @@ export interface Team {
   logo: string | null;
   woner_name: string | null; // column name as in the existing DB
   woner_image: string | null;
+  owner_designation?: string | null;
+  tagline?: string | null;
   status: number;
   /** From GET /public/teams. */
   players?: number;

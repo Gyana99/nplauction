@@ -19,6 +19,7 @@
     <button type="button" class="btn btn-outline-primary btn-icon" (click)="togglePause()" [attr.aria-pressed]="paused()">
       <i class="bi" [class.bi-play-fill]="paused()" [class.bi-pause-fill]="!paused()" aria-hidden="true"></i> {{ paused() ? 'Resume auction' : 'Pause auction' }}
     </button>
+    <button type="button" class="btn btn-accent btn-icon" (click)="presentation.open()"><i class="bi bi-easel" aria-hidden="true"></i> Auction Presentation</button>
     <button type="button" class="btn btn-primary btn-icon" (click)="openFullscreenView()"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> Full screen view</button>
     <button type="button" class="btn btn-outline-primary btn-icon" (click)="openDisplayWindow()"><i class="bi bi-window-stack" aria-hidden="true"></i> Open display in new window</button>
     <button type="button" class="btn btn-outline-primary btn-icon" (click)="load()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh</button>
@@ -44,11 +45,17 @@
             @if (what === 'sold') {
               <span>Sell <b>{{ current()?.name }}</b> to <b>{{ selectedTeam()?.team_name }}</b> for <b>{{ bid() | number }}</b> pts?</span>
               <button type="button" class="fs-btn sold" (click)="confirmFs()" [disabled]="busy()"><i class="bi bi-hammer" aria-hidden="true"></i> Confirm SOLD</button>
+            } @else if (what === 'cancel') {
+              <span>Cancel the auction of <b>{{ current()?.name }}</b>? No result is recorded.</span>
+              <button type="button" class="fs-btn warn" (click)="confirmFs()" [disabled]="busy()">Cancel auction</button>
+            } @else if (what === 'start') {
+              <span>Start auction for <b>{{ starting()?.name }}</b>? {{ starting()?.category_name }} · base {{ starting()?.base_price | number }}</span>
+              <button type="button" class="fs-btn sold" (click)="confirmFs()" [disabled]="busy()">Start auction</button>
             } @else {
               <span>Mark <b>{{ current()?.name }}</b> unsold?</span>
               <button type="button" class="fs-btn warn" (click)="confirmFs()" [disabled]="busy()">Confirm UNSOLD</button>
             }
-            <button type="button" class="fs-btn ghost" (click)="confirming.set(null)">Cancel</button>
+            <button type="button" class="fs-btn ghost" (click)="confirming.set(null)">{{ what === 'cancel' ? 'Keep going' : 'Cancel' }}</button>
           </div>
         } @else {
           @if (current(); as p) {
@@ -71,7 +78,7 @@
                 @if (selectedTeam(); as t) { SOLD to {{ (t.short_name || t.team_name).toUpperCase() }} · {{ bid() | number }} } @else { SOLD (no bid yet) }
               </button>
               <button type="button" class="fs-btn warn" (click)="confirming.set('unsold')" [disabled]="busy()">UNSOLD</button>
-              <button type="button" class="fs-btn ghost" (click)="skip()">Skip</button>
+              <button type="button" class="fs-btn ghost" (click)="confirming.set('cancel')" [disabled]="busy()">Cancel player</button>
               <details class="fs-adjust">
                 <summary>Adjust price</summary>
                 <div class="fs-group" role="group" aria-label="Adjust price">
@@ -87,22 +94,45 @@
             <!-- After SOLD / UNSOLD (or Skip): the result stays on screen until the next player is chosen -->
             <div class="fs-row fs-next">
               <span class="fs-hint">Next player</span>
+              @if (usePool()) {
+                <select class="fs-select" aria-label="Category" [ngModel]="feed.list() === 'unsold' ? 'unsold' : '' + feed.categoryId()" (ngModelChange)="feed.choose($event === 'unsold' ? 'unsold' : +$event)" [disabled]="busy()">
+                  @for (c of feed.categories(); track c.id) { <option [value]="c.id">{{ c.name }} ({{ c.counts.remaining }})</option> }
+                  <option value="unsold">Unsold players ({{ feed.unsoldCount() }})</option>
+                </select>
+                <button type="button" class="fs-btn sold" (click)="fsNext()" [disabled]="!feed.players().length || busy()">
+                  <i class="bi bi-skip-forward-fill" aria-hidden="true"></i> Next in list@if (feed.players()[0]; as n) { · {{ n.name }} }
+                </button>
+                @if (!feed.loading() && feed.list() === 'available' && feed.category()?.counts?.total && !feed.category()?.counts?.remaining) {
+                  <span>All players in this category have been auctioned.</span>
+                  @if (feed.next(); as n) { <button type="button" class="fs-btn" (click)="feed.choose(n.id)">Next category: {{ n.name }}</button> }
+                }
+              } @else {
               <button type="button" class="fs-btn sold" (click)="pickNextInList()" [disabled]="!openPlayers().length || busy()">
                 <i class="bi bi-skip-forward-fill" aria-hidden="true"></i> Next in list@if (openPlayers()[0]; as n) { · {{ n.name }} }
               </button>
+              }
               <span class="fs-spacer"></span>
               <ng-container *ngTemplateOutlet="nextPlayer" />
             </div>
           }
         }
         <ng-template #nextPlayer>
-          <select class="fs-select" aria-label="Next player" [ngModel]="''" (ngModelChange)="pickById($event)" [disabled]="busy()">
-            <option value="" disabled>{{ current() ? 'Next player…' : 'Select player…' }} ({{ openPlayers().length }})</option>
-            @for (o of openPlayers(); track o.id) {
-              @if (o.id !== current()?.id) { <option [value]="o.id">{{ o.name }} · {{ o.registration_no }}@if (o.auction_status === 'unsold') { · unsold }</option> }
+          @if (!current()) {
+            @if (usePool()) {
+              @let list = feed.players();
+              <select class="fs-select" aria-label="Next player" [ngModel]="''" (ngModelChange)="fsChoose($event)" [disabled]="busy()">
+                <option value="" disabled>Select player… ({{ list.length }})</option>
+                @for (o of list; track o.id) { <option [value]="o.id">{{ o.name }} · {{ o.registration_no }} · {{ o.base_price | number }}</option> }
+              </select>
+              <button type="button" class="fs-btn" (click)="fsNext(true)" [disabled]="!list.length || busy()"><i class="bi bi-shuffle" aria-hidden="true"></i> Random</button>
+            } @else {
+              <select class="fs-select" aria-label="Next player" [ngModel]="''" (ngModelChange)="pickById($event)" [disabled]="busy()">
+                <option value="" disabled>Select player… ({{ openPlayers().length }})</option>
+                @for (o of openPlayers(); track o.id) { <option [value]="o.id">{{ o.name }} · {{ o.registration_no }}@if (o.auction_status === 'unsold') { · unsold }</option> }
+              </select>
+              <button type="button" class="fs-btn" (click)="pickRandomFs()" [disabled]="!pool().length || busy()"><i class="bi bi-shuffle" aria-hidden="true"></i> Random</button>
             }
-          </select>
-          <button type="button" class="fs-btn" (click)="pickRandomFs()" [disabled]="!pool().length || busy()"><i class="bi bi-shuffle" aria-hidden="true"></i> Random</button>
+          }
           <button type="button" class="fs-btn ghost" (click)="togglePause()">{{ paused() ? 'Resume' : 'Pause' }}</button>
           <button type="button" class="fs-btn ghost" (click)="barHidden.set(true)" aria-label="Hide controls"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
         </ng-template>
@@ -111,8 +141,12 @@
   </app-auction-display>
 }
 
+<app-presentation-controller #presentation />
+@if (manualOpen()) { <app-manual-player (closed)="manualOpen.set(false)" (chosen)="startManual($event)" /> }
+
 <div class="row g-4">
-  <!-- Pool -->
+  <!-- Full player list, only while the season has no player categories (then: Auction Player Pool page) -->
+  @if (usePool() === false) {
   <div class="col-xl-3 col-lg-4">
     <section class="panel pool-panel">
       <div class="panel-head flex-column align-items-stretch gap-2">
@@ -121,14 +155,15 @@
           <button type="button" class="btn" [class.btn-primary]="poolFilter() === 'unsold'" [class.btn-outline-primary]="poolFilter() !== 'unsold'" (click)="poolFilter.set('unsold')">Unsold ({{ poolCounts().unsold }})</button>
         </div>
         <input type="search" class="form-control form-control-sm" placeholder="Search name or ID" aria-label="Search pool" [ngModel]="search()" (ngModelChange)="search.set($event)">
-        <button type="button" class="btn btn-sm btn-outline-secondary btn-icon justify-content-center" (click)="pickRandom()" [disabled]="!pool().length">
+        <button type="button" class="btn btn-sm btn-outline-secondary btn-icon justify-content-center" (click)="pickRandom()" [disabled]="!pool().length || !!current()">
           <i class="bi bi-shuffle" aria-hidden="true"></i> Random player
         </button>
+        <a class="small" routerLink="/pre-auction/categories">Set up player categories to auction category by category</a>
       </div>
       <ul class="list-unstyled pool-list mb-0">
         @for (p of pool(); track p.id) {
           <li>
-            <button type="button" class="pool-item" [class.active]="current()?.id === p.id" (click)="pick(p)" [attr.aria-pressed]="current()?.id === p.id">
+            <button type="button" class="pool-item" [class.active]="current()?.id === p.id" (click)="pick(p)" [disabled]="!!current() && current()?.id !== p.id" [attr.aria-pressed]="current()?.id === p.id">
               <app-avatar [src]="photo(p)" [name]="p.name" />
               <span class="flex-grow-1 text-start min-w-0">
                 <strong class="d-block text-truncate">{{ p.name }}</strong>
@@ -142,15 +177,17 @@
       </ul>
     </section>
   </div>
+  }
 
   <!-- Stage -->
-  <div class="col-xl-6 col-lg-8">
+  <div class="col-lg-8" [class.col-xl-6]="usePool() === false">
     <section class="stage">
       @if (current(); as p) {
         <div class="stage-player">
           <div class="photo"><app-avatar [src]="photo(p)" [name]="p.name" size="lg" /></div>
           <div class="min-w-0">
-            <span class="badge text-bg-warning text-uppercase">{{ p.auction_status === 'unsold' ? 'Second round' : 'On the block' }}</span>
+            <span class="badge text-bg-warning text-uppercase">{{ p.auction_status === 'unsold' ? (usePool() ? 'Re-auction' : 'Second round') : 'On the block' }}</span>
+            @if (category(); as c) { <span class="cat-tag ms-2" style="color: #fff" [style.--c]="c.color">{{ c.name }}</span> }
             <h2 class="mt-2 mb-1">{{ p.name }}</h2>
             <p class="mb-0 meta">{{ p.registration_no }} · {{ p.type_of_player }} · age {{ p.age }}</p>
             <p class="mb-0 meta">{{ p.batting_style || '—' }} · {{ p.bowling_style || '—' }}
@@ -193,22 +230,29 @@
             <i class="bi bi-hammer" aria-hidden="true"></i> SOLD @if (selectedTeam()) { to {{ selectedTeam()!.short_name.toUpperCase() }} }
           </button>
           <button type="button" class="btn btn-outline-light btn-lg" (click)="unsold()" [disabled]="busy()">Unsold</button>
-          <button type="button" class="btn btn-link text-white-50" (click)="skip()">Skip</button>
+          <button type="button" class="btn btn-link text-white-50" (click)="skip()" [disabled]="busy()">Cancel</button>
         </div>
         @if (selectedTeam() && bid() < +p.base_price) { <p class="small text-warning mt-2 mb-0">Bid is below the base price.</p> }
       } @else {
         <div class="stage-empty">
           <i class="bi bi-person-bounding-box" aria-hidden="true"></i>
-          <h2>Choose a player</h2>
-          <p>Select someone from the pool, or let the system pick at random.</p>
-          <button type="button" class="btn btn-accent btn-icon" (click)="pickRandom()" [disabled]="!pool().length"><i class="bi bi-shuffle" aria-hidden="true"></i> Random player</button>
+          @if (usePool()) {
+            <h2>Choose the next player</h2>
+            <p>Start a player from the Auction Player Pool. They appear here for bidding.</p>
+            <a class="btn btn-accent btn-icon" routerLink="/pre-auction/pool"><i class="bi bi-collection" aria-hidden="true"></i> Auction Player Pool</a>
+            <button type="button" class="btn btn-outline-light btn-icon ms-2" (click)="manualOpen.set(true)" [disabled]="busy()"><i class="bi bi-person-plus" aria-hidden="true"></i> Add player by hand</button>
+          } @else {
+            <h2>Choose a player</h2>
+            <p>Select someone from the pool, or let the system pick at random.</p>
+            <button type="button" class="btn btn-accent btn-icon" (click)="pickRandom()" [disabled]="!pool().length"><i class="bi bi-shuffle" aria-hidden="true"></i> Random player</button>
+          }
         </div>
       }
     </section>
   </div>
 
   <!-- Log -->
-  <div class="col-xl-3">
+  <div [class]="usePool() === false ? 'col-xl-3' : 'col-lg-4'">
     <section class="panel">
       <div class="panel-head"><h2>Auction log</h2></div>
       <ul class="list-unstyled mb-0 activity">

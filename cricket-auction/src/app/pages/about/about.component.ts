@@ -1,6 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { SITE } from '../../core/config/site-content';
+import { BrandingService } from '../../core/services/branding.service';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 
 @Component({
@@ -9,7 +9,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
   imports: [RouterLink, PageHeaderComponent],
   template: `
     <app-page-header title="About the League" crumb="About League"
-      [subtitle]="site.name + ' — ' + site.season + ', ' + site.year" />
+      [subtitle]="site().name + ' — ' + site().season + ', ' + site().year" />
 
     <section class="section">
       <div class="container">
@@ -17,7 +17,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
           <div class="col-lg-7">
             <span class="eyebrow">Our story</span>
             <h2 class="display-6 mt-2">Cricket for the community, run like a pro league</h2>
-            <p class="lead">{{ site.intro }}</p>
+            <p class="lead">{{ site().intro }}</p>
             <p class="text-muted-npl">
               Players register online, the organising committee reviews every application, and approved
               players go into a transparent live auction where franchise owners build their squads within
@@ -26,7 +26,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
             <!-- TODO: replace with the league's own history, venue and organiser details. -->
           </div>
           <div class="col-lg-5 text-center">
-            <img src="assets/img/npl-logo.png" class="img-fluid" style="width: min(100%, 320px); height: auto" alt="{{ site.name }} badge" width="334" height="320">
+            <img [src]="branding.logo()" class="img-fluid" style="width: min(100%, 320px); max-height: 320px; object-fit: contain" alt="{{ site().name }} badge">
           </div>
         </div>
       </div>
@@ -63,14 +63,15 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
           }
         </div>
         <div class="text-center mt-5">
-          <a class="btn btn-accent btn-lg" routerLink="/register">Register for {{ site.year }}</a>
+          <a class="btn btn-accent btn-lg" routerLink="/register">Register for {{ site().year }}</a>
         </div>
       </div>
     </section>
   `,
 })
 export class AboutComponent {
-  protected readonly site = SITE;
+  protected readonly branding = inject(BrandingService);
+  protected readonly site = this.branding.site;
   protected readonly values = [
     { icon: 'bi-people', tone: '', title: 'Open to all', text: 'Any eligible local cricketer can register — talent decides, not connections.' },
     { icon: 'bi-shield-check', tone: 'navy', title: 'Fair & transparent', text: 'A public player pool, fixed team purses and an open auction.' },

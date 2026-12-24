@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, OnDestroy, computed, inject, signal, viewChild } from '@angular/core';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 import Swal from 'sweetalert2';
 import { AdminApiService } from '../../core/services/admin-api.service';
@@ -9,6 +10,10 @@ import { BidLog, Player, Team } from '../../core/models/models';
 import { AvatarComponent } from '../../shared/avatar.component';
 import { AuctionDisplayComponent } from '../auction-display/auction-display.component';
 import { pingDisplays } from '../auction-display/auction-live';
+import { PresentationControllerComponent } from './presentation-controller.component';
+import { AuctionPoolService, LiveRow, PoolPlayer } from '../../core/services/auction-pool.service';
+import { PoolFeed } from './pool-feed';
+import { ManualPlayerComponent } from './manual-player.component';
 
 interface TeamView extends Team { squad: number; canAfford: boolean; full: boolean; }
 
@@ -16,13 +21,15 @@ interface TeamView extends Team { squad: number; canAfford: boolean; full: boole
 @Component({
   selector: 'app-auction',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, AvatarComponent, AuctionDisplayComponent],
+  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, AvatarComponent, AuctionDisplayComponent, PresentationControllerComponent, ManualPlayerComponent],
+  providers: [PoolFeed],
   templateUrl: './auction.component.html',
   styleUrl: './auction.component.scss',
 })
 export class AuctionComponent implements OnDestroy {
   protected readonly api = inject(AdminApiService);
   private readonly ui = inject(UiService);
+  private readonly poolApi = inject(AuctionPoolService);
 
   protected readonly players = signal<Player[]>([]);
   protected readonly teams = signal<Team[]>([]);
@@ -37,6 +44,17 @@ export class AuctionComponent implements OnDestroy {
   protected readonly bid = signal(0);
   protected readonly teamId = signal<number | null>(null);
   protected readonly busy = signal(false);
+
+  // ---------- Auction pool (seasons with player categories) ----------
+  protected readonly feed = inject(PoolFeed);
+  /** true: players come from the auction pool; false: no categories this season, use the full list; null: not known yet. */
+  protected readonly usePool = this.feed.inUse;
+  /** Category of the player on the block. */
+  protected readonly category = signal<{ name: string; color: string } | null>(null);
+  /** Goes up with every change made here, so an older answer from the server is never applied over it. */
+  protected readonly stamp = signal(0);
+  /** Full-screen view: player waiting for "Start auction for …?" */
+  protected readonly starting = signal<PoolPlayer | null>(null);
 
   // ---------- Audience display ----------
   private readonly cdr = inject(ChangeDetectorRef);
@@ -76,7 +94,10 @@ export class AuctionComponent implements OnDestroy {
     !!this.current() && !!this.selectedTeam() && this.selectedTeam()!.canAfford && !this.selectedTeam()!.full && this.bid() >= Number(this.current()!.base_price));
   protected readonly soldIds = computed(() => new Set(this.players().filter((p) => p.auction_status === 'sold').map((p) => p.id)));
 
-  constructor() { this.load(true); }
+  constructor() {
+    this.load(true);
+    this.feed.start(this.stamp, (live, stamp) => this.onSynced(live, stamp));
+  }
 
   load(first = false): void {
     const live = first ? this.api.auctionLive().pipe(catchError(() => of(null))) : of(null);
@@ -86,6 +107,7 @@ export class AuctionComponent implements OnDestroy {
         if (first) { this.increment.set(Number(d.settings['bid_increment']) || 100); this.squadMax.set(Number(d.settings['squad_max']) || 15); }
         if (d.live) this.restore(d.live);
         this.loading.set(false);
+        if (!first) this.feed.reload();
       },
       error: (e) => { this.loading.set(false); this.ui.error('Could not load the auction', this.ui.apiMessage(e)); },
     });
@@ -95,6 +117,9 @@ export class AuctionComponent implements OnDestroy {
   logo(t: Team): string | null { return t.logo ? this.api.img.logo + t.logo : null; }
 
   pick(p: Player): void {
+    const cur = this.current();
+    if (cur && cur.id !== p.id) { this.fail('One player at a time', { error: { message: `Finish ${cur.name} first: SOLD, UNSOLD or cancel.` } }); return; }
+    this.category.set(null);
     this.session.set('live'); // putting a player up starts (or reopens) the auction on the server too
     this.current.set(p);
     this.bid.set(Number(p.base_price) || 0);
@@ -110,10 +135,101 @@ export class AuctionComponent implements OnDestroy {
   }
 
   /** Take the player off the block without a result (display goes back to the waiting screen). */
-  skip(): void {
+  async skip(confirmed = false): Promise<void> {
+    const p = this.current();
+    if (!p || !(confirmed || await this.ui.confirm(`Cancel the auction of ${p.name}?`, 'No result is recorded and the current bid is dropped. The player stays in the pool.', 'Cancel auction', true))) return;
+    if (this.current()?.id !== p.id) return; // finished meanwhile
     this.current.set(null);
     this.teamId.set(null);
     this.publish();
+  }
+
+  // ---------- Auction pool ----------
+
+  /** The server puts the player up (it checks everything again); already confirmed in the full-screen bar. */
+  protected readonly manualOpen = signal(false);
+
+  /** Chosen by hand from all approved players, with or without a category. */
+  async startManual(p: PoolPlayer): Promise<void> {
+    this.manualOpen.set(false);
+    const text = `${p.registration_no} · ${p.category_name ?? 'no category'} · base price ${p.base_price.toLocaleString('en-IN')}`;
+    if (await this.ui.confirm(`Start auction for ${p.name}?`, text, 'Start auction')) this.start(p, true);
+  }
+
+  private start(player: PoolPlayer, manual = false): void {
+    if (this.current() || this.busy()) return;
+    this.busy.set(true);
+    this.poolApi.start(player.id, undefined, manual).pipe(finalize(() => { this.busy.set(false); this.changed(); })).subscribe({
+      next: (r) => {
+        const p = r.data ?? player;
+        const full = { ...(this.players().find((x) => x.id === p.id) ?? { ...p, status: 1, team: 0 }), base_price: p.base_price } as Player;
+        this.players.update((l) => l.map((x) => (x.id === full.id ? full : x)));
+        this.session.set('live');
+        this.current.set(full);
+        this.category.set(p.category_name ? { name: p.category_name, color: p.category_color ?? '' } : null);
+        this.bid.set(Number(p.base_price));
+        this.teamId.set(null);
+        this.bidSteps.set([]);
+        this.sync.set('ok');
+        pingDisplays();
+        this.feed.reload();
+      },
+      error: (e) => { this.fail('Auction not started', e); this.feed.reload(); },
+    });
+  }
+
+  /** The server's view of the block, every few seconds: follow what another admin did. Our own unsaved change goes first. */
+  onSynced(live: LiveRow, stamp: number): void {
+    if (this.loading() || !this.settled(stamp)) return;
+    this.session.set(live.session);
+    this.paused.set(live.paused);
+    const cur = this.current();
+    const onBlock = live.phase === 'bidding' ? live.player_id : null;
+    if (cur && onBlock === cur.id) {
+      if (live.bid !== this.bid() || live.team_id !== this.teamId()) {
+        this.bid.set(live.bid ?? this.bid());
+        this.teamId.set(live.team_id);
+        this.bidSteps.set([]);
+      }
+      return;
+    }
+    if (cur) {
+      this.clearBlock();
+      this.ui.toast(`${cur.name} was finished or cancelled by another admin`, 'info');
+      this.load();
+    }
+    if (onBlock) {
+      // With the player list, for a base price that was just changed.
+      forkJoin({ d: this.api.auctionLive(), players: this.api.players() }).subscribe({
+        next: ({ d, players }) => { if (this.settled(stamp)) { this.players.set(players); this.restore(d); } },
+        error: () => undefined,
+      });
+    }
+  }
+
+  private settled(stamp: number): boolean {
+    return stamp === this.stamp() && !this.busy() && !this.dirty && !this.pubTimer && !this.inflight;
+  }
+
+  private changed(): void { this.stamp.update((n) => n + 1); }
+
+  private clearBlock(): void {
+    this.current.set(null);
+    this.teamId.set(null);
+    this.confirming.set(null);
+  }
+
+  fsChoose(id: number | string): void {
+    const p = this.feed.players().find((x) => x.id === Number(id));
+    if (!p) return;
+    this.fsError.set(null);
+    this.starting.set(p);
+    this.confirming.set('start');
+  }
+
+  fsNext(random = false): void {
+    const l = this.feed.players();
+    if (l.length) this.fsChoose(l[random ? Math.floor(Math.random() * l.length) : 0].id);
   }
 
   pickRandom(): void {
@@ -152,6 +268,7 @@ export class AuctionComponent implements OnDestroy {
         });
         this.current.set(null);
         this.teamId.set(null);
+        this.changed();
         pingDisplays();
         this.load();
       },
@@ -165,7 +282,7 @@ export class AuctionComponent implements OnDestroy {
     this.busy.set(true);
     await this.settleLive();
     this.api.markUnsold(p.id).pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: () => { this.ui.toast(`${p.name} marked unsold`, 'info'); this.current.set(null); this.teamId.set(null); pingDisplays(); this.load(); },
+      next: () => { this.ui.toast(`${p.name} marked unsold`, 'info'); this.current.set(null); this.teamId.set(null); this.changed(); pingDisplays(); this.load(); },
       error: (e) => this.fail('Could not mark unsold', e),
     });
   }
@@ -187,7 +304,7 @@ export class AuctionComponent implements OnDestroy {
   // ---------- Audience display ----------
 
   /** Full-screen control bar: inline confirmation and messages (SweetAlert pop-ups are hidden in full screen). */
-  protected readonly confirming = signal<'sold' | 'unsold' | null>(null);
+  protected readonly confirming = signal<'sold' | 'unsold' | 'cancel' | 'start' | null>(null);
   protected readonly fsError = signal<string | null>(null);
   protected readonly barHidden = signal(false);
   /** Everyone who can still be put up: never auctioned first, then earlier unsold players. */
@@ -262,6 +379,8 @@ export class AuctionComponent implements OnDestroy {
     this.fsError.set(null);
     if (what === 'sold') await this.sell(true);
     else if (what === 'unsold') await this.unsold(true);
+    else if (what === 'cancel') await this.skip(true);
+    else if (what === 'start' && this.starting()) this.start(this.starting()!);
   }
 
   private fail(title: string, e: unknown): void {
@@ -293,6 +412,7 @@ export class AuctionComponent implements OnDestroy {
     this.dirty = false;
     this.api.setAuctionLive({ session: next }).subscribe({
       next: () => {
+        this.changed();
         this.session.set(next);
         if (next === 'completed') { this.current.set(null); this.teamId.set(null); this.paused.set(false); }
         this.sync.set('ok');
@@ -305,8 +425,9 @@ export class AuctionComponent implements OnDestroy {
 
   togglePause(): void {
     this.paused.update((v) => !v);
+    this.changed();
     this.api.setAuctionLive({ pause_only: true, paused: this.paused() }).subscribe({
-      next: () => { this.sync.set('ok'); pingDisplays(); },
+      next: () => { this.changed(); this.sync.set('ok'); pingDisplays(); },
       error: () => { this.sync.set('error'); this.paused.update((v) => !v); this.ui.toast('Could not update the display', 'error'); },
     });
   }
@@ -316,13 +437,15 @@ export class AuctionComponent implements OnDestroy {
   }
 
   /** After a refresh: put the player that is on the display back on the block (if still in the pool). */
-  private restore(live: { phase: string; session?: 'not_started' | 'live' | 'completed'; paused: boolean; bid: number | null; player: { id: number } | null; team: { id: number } | null }): void {
+  private restore(live: { phase: string; session?: 'not_started' | 'live' | 'completed'; paused: boolean; bid: number | null; player: { id: number; auctionCategory?: { name: string; color: string } | null } | null; team: { id: number } | null }): void {
     this.paused.set(!!live.paused);
     this.session.set(live.session ?? 'live');
     if (live.phase !== 'bidding' || !live.player || this.current()) return;
     const p = this.players().find((x) => x.id === live.player!.id && Number(x.status) === 1 && x.auction_status !== 'sold');
     if (!p) return;
     this.current.set(p);
+    this.category.set(live.player.auctionCategory ?? null);
+    this.bidSteps.set([]);
     this.bid.set(live.bid ?? (Number(p.base_price) || 0));
     this.teamId.set(live.team?.id ?? null);
     this.ui.toast(`${p.name} is back on the block`, 'info');
@@ -330,6 +453,7 @@ export class AuctionComponent implements OnDestroy {
 
   /** Sends the stage to the display (debounced; one request at a time, the latest state wins). */
   private publish(delay = 0): void {
+    this.changed();
     this.dirty = true;
     if (this.pubTimer) clearTimeout(this.pubTimer);
     this.pubTimer = setTimeout(() => { this.pubTimer = null; void this.flushLive(); }, delay);
@@ -346,9 +470,10 @@ export class AuctionComponent implements OnDestroy {
     this.sync.set('saving');
     this.inflight = new Promise<void>((resolve) => {
       this.api.setAuctionLive(body).subscribe({
-        next: () => { this.sync.set('ok'); pingDisplays(); resolve(); },
-        error: () => {
+        next: () => { this.sync.set('ok'); pingDisplays(); if (!p) this.feed.reload(); resolve(); },
+        error: (e) => {
           this.sync.set('error');
+          if (p && (e?.status === 409 || e?.status === 404)) { this.refused(e); resolve(); return; }
           // Retry the latest state later, unless something newer was queued meanwhile.
           if (!this.pubTimer) { this.dirty = true; this.pubTimer = setTimeout(() => { this.pubTimer = null; void this.flushLive(); }, 3000); }
           resolve();
@@ -356,6 +481,16 @@ export class AuctionComponent implements OnDestroy {
       });
     }).finally(() => { this.inflight = null; });
     return this.inflight;
+  }
+
+  /** The server does not accept this player on the block (any more): show the real state instead of trying again. */
+  private refused(e: unknown): void {
+    if (this.pubTimer) { clearTimeout(this.pubTimer); this.pubTimer = null; }
+    this.dirty = false;
+    this.clearBlock();
+    this.changed();
+    this.fail('Not accepted', e);
+    this.load();
   }
 
   /** Before SOLD / UNSOLD: send any pending bid change first, so it cannot overwrite the result. */

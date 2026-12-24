@@ -73,8 +73,8 @@ class PublicController extends Controller
     /** GET /public/teams — active teams with squad size and points spent. */
     public function teams()
     {
-        $teams = DB::table('team')->where('status', 1)->orderBy('id')
-            ->get(['id', 'team_name', 'short_name', 'logo', 'woner_name', 'woner_image', 'amount', 'status']);
+        $teams = DB::table('team')->where('status', 1)->orderBy('display_order')->orderBy('id')
+            ->get(['id', 'team_name', 'short_name', 'logo', 'woner_name', 'woner_image', 'owner_designation', 'tagline', 'theme_color', 'amount', 'status']);
         $stats = DB::table('player_registration')->where('auction_status', 'sold')
             ->groupBy('team')->select('team', DB::raw('COUNT(*) as players'), DB::raw('SUM(occupied_price) as spent'))
             ->get()->keyBy('team');

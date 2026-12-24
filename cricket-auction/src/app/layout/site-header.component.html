@@ -1,11 +1,11 @@
 <header class="site-header" [class.scrolled]="scrolled()">
   <nav class="navbar navbar-expand-xl navbar-dark" aria-label="Main navigation">
     <div class="container">
-      <a class="navbar-brand" routerLink="/" [attr.aria-label]="site.name + ' home'">
-        <img src="assets/img/npl-logo-sm.png" alt="" width="44" height="42">
+      <a class="navbar-brand" routerLink="/" [attr.aria-label]="brand.site().name + ' home'">
+        <img [src]="brand.logoSmall()" alt="" width="44" height="42">
         <span class="brand-text">
-          <strong>{{ site.brand }}</strong>
-          <small>{{ site.name }}</small>
+          <strong>{{ brand.site().brand }}</strong>
+          @if (brand.subtitle()) { <small>{{ brand.subtitle() }}</small> }
         </span>
       </a>
 

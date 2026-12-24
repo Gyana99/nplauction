@@ -1,6 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { SITE } from '../core/config/site-content';
+import { BrandingService } from '../core/services/branding.service';
 import { environment } from '../../environments/environment';
 
 @Component({
@@ -13,13 +13,13 @@ import { environment } from '../../environments/environment';
         <div class="row g-4">
           <div class="col-lg-5">
             <div class="d-flex align-items-center gap-3 mb-3">
-              <img src="assets/img/npl-logo-sm.png" alt="" width="64" height="61">
+              <img [src]="brand.logoSmall()" alt="" width="64" height="61" style="object-fit: contain">
               <div>
-                <div class="footer-brand">{{ site.brand }}</div>
-                <div class="small text-white-50">{{ site.name }} · {{ site.season }}</div>
+                <div class="footer-brand">{{ brand.site().brand }}</div>
+                <div class="small text-white-50">{{ brand.subtitle() || brand.site().name }} · {{ brand.site().season }}</div>
               </div>
             </div>
-            <p class="small text-white-50 mb-0">{{ site.intro }}</p>
+            <p class="small text-white-50 mb-0">{{ brand.site().intro }}</p>
           </div>
           <div class="col-6 col-lg-2 offset-lg-1">
             <h2 class="footer-title">League</h2>
@@ -51,8 +51,8 @@ import { environment } from '../../environments/environment';
         </div>
         <hr class="border-secondary-subtle opacity-25 my-4">
         <div class="d-flex flex-column flex-md-row justify-content-between gap-2 small text-white-50">
-          <span>© {{ site.year }} {{ site.name }}. All rights reserved.</span>
-          <span>Built for the players of {{ site.shortName }}.</span>
+          <span>© {{ brand.site().year }} {{ brand.site().name }}. All rights reserved.</span>
+          <span>Built for the players of {{ brand.site().shortName }}.</span>
         </div>
       </div>
     </footer>
@@ -67,6 +67,6 @@ import { environment } from '../../environments/environment';
   `],
 })
 export class SiteFooterComponent {
-  protected readonly site = SITE;
+  protected readonly brand = inject(BrandingService);
   protected readonly adminUrl = environment.adminUrl;
 }

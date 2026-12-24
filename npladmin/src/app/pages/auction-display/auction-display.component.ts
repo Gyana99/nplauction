@@ -1,6 +1,7 @@
 import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { environment } from 'src/environments/environment';
+import { BrandingService } from '../../core/services/branding.service';
 import { AuctionLiveFeed, AuctionLivePlayer } from './auction-live';
 
 interface Confetti { x: number; delay: number; dur: number; rot: number; color: string; w: number }
@@ -29,6 +30,7 @@ interface Confetti { x: number; delay: number; dur: number; rot: number; color: 
 export class AuctionDisplayComponent implements OnInit, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly feed = inject(AuctionLiveFeed);
+  protected readonly branding = inject(BrandingService);
   private readonly img = {
     player: `${environment.apiUrl}storage/uploads/playerimage/`,
     logo: `${environment.apiUrl}storage/uploads/logo/`,
@@ -37,12 +39,14 @@ export class AuctionDisplayComponent implements OnInit, OnDestroy {
   /** Inside the admin page: full screen on this element, and leaving full screen closes the view. */
   readonly embedded = input(false);
   readonly closed = output<void>();
+  /** Shown as the last slide of the auction presentation, which has its own buttons and keys. */
+  readonly hosted = input(false);
 
   protected readonly s = this.feed.state;
   protected readonly phase = computed(() => this.s()?.phase ?? 'idle');
   protected readonly player = computed(() => this.s()?.player ?? null);
   protected readonly team = computed(() => this.s()?.team ?? null);
-  protected readonly title = computed(() => this.s()?.tournament.name || 'Narendrapur Prativa League');
+  protected readonly title = computed(() => this.s()?.tournament.name || this.branding.name());
   protected readonly season = computed(() => this.s()?.tournament.season ?? null);
 
   protected readonly fullscreen = signal(false);
@@ -111,7 +115,7 @@ export class AuctionDisplayComponent implements OnInit, OnDestroy {
   protected readonly chips = computed(() => {
     const p = this.player();
     if (!p) return [];
-    return [p.role, p.age !== null ? `Age ${p.age}` : null, p.category ? `Category ${p.category}` : null, p.battingStyle, p.bowlingStyle]
+    return [p.role, p.age !== null ? `Age ${p.age}` : null, p.category && !p.auctionCategory ? `Category ${p.category}` : null, p.battingStyle, p.bowlingStyle]
       .filter((c): c is string => !!c);
   });
 
@@ -144,6 +148,7 @@ export class AuctionDisplayComponent implements OnInit, OnDestroy {
   }
 
   onKey(e: KeyboardEvent): void {
+    if (this.hosted()) return;
     const t = e.target as HTMLElement | null;
     if (t && /input|textarea|select/i.test(t.tagName)) return;
     if (e.key === 'f' || e.key === 'F') { e.preventDefault(); this.toggleFullscreen(); }

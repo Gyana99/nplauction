@@ -50,7 +50,26 @@ export interface Team {
   logo: string | null;
   woner_name: string | null; // column name as in the DB
   woner_image: string | null;
+  owner_designation?: string | null;
+  tagline?: string | null;
+  /** '#rrggbb', used as the card accent in the auction presentation. */
+  theme_color?: string | null;
+  display_order?: number;
+  show_in_presentation?: number | boolean;
   status: number;
+}
+
+/** Organising committee member (GET /organisers). season_year null = every season. */
+export interface Organiser {
+  id: number;
+  season_year: number | null;
+  name: string;
+  designation: string;
+  phone: string | null;
+  photo: string | null;
+  display_order: number;
+  is_active: number;
+  show_in_presentation: number;
 }
 
 export interface Fixture {

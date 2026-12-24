@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { BrandingService } from './core/services/branding.service';
 import { UiService } from './core/services/ui.service';
 
 @Component({
@@ -8,5 +9,6 @@ import { UiService } from './core/services/ui.service';
 export class AppComponent {
   constructor() {
     inject(UiService); // applies the saved light/dark theme
+    inject(BrandingService).start();
   }
 }

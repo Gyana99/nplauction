@@ -1,0 +1,99 @@
+<div class="ap" [attr.data-slide]="slide()?.type">
+  <div class="ap-bg" aria-hidden="true">
+    @if (slide()?.type === 'announcement' && file('presentation', s()!.announcement.background); as bg) {
+      <img class="photo-bg" [src]="bg" alt="" (error)="markFailed(s()!.announcement.background)">
+    }
+    <i class="crowd"></i><i class="beam left"></i><i class="beam right"></i><i class="pitch"></i>
+  </div>
+
+  @if (!s()) {
+    <div class="ap-loading"><span class="spinner-border" aria-hidden="true"></span><span class="visually-hidden">Loading presentation…</span></div>
+  } @else if (slide()!.type === 'live') {
+    <app-auction-display [hosted]="true" />
+  } @else {
+    @for (sl of [slide()!]; track sl.key) {
+      <main class="frame" aria-live="polite">
+        @switch (sl.type) {
+          @case ('welcome') {
+            <section class="welcome">
+              <img class="logo in" [src]="branding.logo()" alt="">
+              @if (season()) { <p class="eyebrow in d1">{{ season() }}</p> }
+              <h1 class="in d2" [style.font-size.em]="fit(branding.name(), 8, 22, 4)">{{ branding.name() }}</h1>
+              @if (branding.data().tagline; as tag) { <p class="tagline in d3">{{ tag }}</p> }
+              <p class="title-band in d4">{{ s()!.welcome.title }}</p>
+              <p class="message in d5">{{ s()!.welcome.message }}</p>
+            </section>
+          }
+          @case ('organisers') {
+            <section class="deck">
+              <header class="in"><img [src]="branding.logo()" alt=""><h1>Meet our organisers</h1>@if (sl.pages > 1) { <span class="pager">{{ sl.page }} / {{ sl.pages }}</span> }</header>
+              <ul class="people" [class.two-rows]="organisers().length > 4" [style.--cols]="cols()">
+                @for (o of organisers(); track o.id; let i = $index) {
+                  <li class="person in" [style.animation-delay.ms]="150 + i * 90">
+                    <span class="portrait">
+                      @if (file('organiser', o.photo); as src) { <img [src]="src" alt="" (error)="markFailed(o.photo)"> }
+                      @else { <svg viewBox="0 0 100 110" aria-hidden="true"><circle cx="50" cy="40" r="21"/><path d="M8 110c2-28 20-42 42-42s40 14 42 42z"/></svg> }
+                    </span>
+                    <strong [style.font-size.em]="fit(o.name, 2.3, 26, 1.5)">{{ o.name }}</strong>
+                    <span class="role">{{ o.designation }}</span>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+          @case ('teams') {
+            <section class="deck">
+              <header class="in"><img [src]="branding.logo()" alt=""><h1>Meet our team owners</h1>@if (sl.pages > 1) { <span class="pager">{{ sl.page }} / {{ sl.pages }}</span> }</header>
+              <ul class="teams">
+                @for (t of slideTeams(); track t.id; let i = $index) {
+                  <li class="team in" [style.--accent]="t.accent" [style.animation-delay.ms]="150 + i * 130">
+                    <span class="crest">
+                      @if (file('logo', t.logo); as src) { <img [src]="src" alt="" (error)="markFailed(t.logo)"> } @else { {{ short(t) }} }
+                    </span>
+                    <div class="name"><h2 [style.font-size.em]="fit(t.name, 2.9, 26, 1.7)">{{ t.name }}</h2></div>
+                    <span class="portrait">
+                      @if (file('owner', t.ownerPhoto); as src) { <img [src]="src" alt="" (error)="markFailed(t.ownerPhoto)"> }
+                      @else { <svg viewBox="0 0 100 110" aria-hidden="true"><circle cx="50" cy="40" r="21"/><path d="M8 110c2-28 20-42 42-42s40 14 42 42z"/></svg> }
+                    </span>
+                    <strong [style.font-size.em]="fit(t.owner || 'To be announced', 2, 30, 1.4)">{{ t.owner || 'To be announced' }}</strong>
+                    <span class="role">{{ t.ownerDesignation || 'Team owner' }}</span>
+                    @if (t.tagline) { <q>{{ t.tagline }}</q> }
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+          @case ('announcement') {
+            @let a = s()!.announcement;
+            <section class="announce">
+              <img class="logo in" [src]="branding.logo()" alt="">
+              <h1 class="in d1" [style.font-size.em]="fit(a.heading, 9, 24, 4)">{{ a.heading }}</h1>
+              <p class="message in d2" [style.font-size.em]="fit(a.message, 2.4, 160, 1.4)">{{ a.message }}</p>
+              @if (a.teams && teams().length) {
+                <ul class="mini-teams in d3" [class.many]="teams().length > 8">
+                  @for (t of teams(); track t.id) {
+                    <li [style.--accent]="t.accent"><span class="crest">@if (file('logo', t.logo); as src) { <img [src]="src" alt="" (error)="markFailed(t.logo)"> } @else { {{ short(t) }} }</span><span>{{ t.name }}</span></li>
+                  }
+                </ul>
+              }
+              @if (a.organisers && s()!.organisers.length) {
+                <p class="credits in d4"><b>Organised by</b>@for (o of s()!.organisers; track o.id) { <span>{{ o.name }}</span> }</p>
+              }
+            </section>
+          }
+        }
+      </main>
+    }
+    @if (intro().length > 1) {
+      <div class="dots" aria-hidden="true">@for (x of intro(); track x.key) { <i [class.on]="x.key === slide()!.key"></i> }</div>
+    }
+  }
+
+  @if (feed.status() === 'reconnecting') { <div class="offline" role="status"><i class="bi bi-wifi-off" aria-hidden="true"></i> Reconnecting…</div> }
+  @if (s()?.paused && s()?.autoPlay && slide()?.type !== 'live') { <div class="held" [class.show]="controlsShown()"><i class="bi bi-pause-fill" aria-hidden="true"></i> Paused</div> }
+  @if (fsSupported) {
+    <button type="button" class="fs" [class.show]="controlsShown()" (click)="toggleFullscreen()" (keydown.space)="$event.preventDefault()">
+      <i class="bi" [class.bi-fullscreen-exit]="fullscreen()" [class.bi-arrows-fullscreen]="!fullscreen()" aria-hidden="true"></i> {{ fullscreen() ? 'Exit full screen' : 'Enter full screen' }}
+    </button>
+  }
+</div>

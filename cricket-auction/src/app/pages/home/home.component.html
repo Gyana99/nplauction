@@ -1,23 +1,23 @@
 <!-- Hero -->
-<section class="hero" [class.has-photo]="!!site.heroImage" [style.background-image]="site.heroImage ? 'url(' + site.heroImage + ')' : null">
+<section class="hero" [class.has-photo]="!!site().heroImage" [style.background-image]="site().heroImage ? 'url(' + site().heroImage + ')' : null">
   <div class="container position-relative">
     <div class="row align-items-center g-4 g-lg-5">
       <div class="col-lg-7 fade-up">
-        <span class="eyebrow">{{ site.season }} · {{ site.year }}</span>
-        <h1 class="hero-title">{{ site.name }}</h1>
-        <p class="hero-lead">{{ site.tagline }} {{ site.intro }}</p>
+        <span class="eyebrow">{{ site().season }} · {{ site().year }}</span>
+        <h1 class="hero-title">{{ site().name }}</h1>
+        <p class="hero-lead">{{ lead() }}</p>
         <div class="d-flex flex-wrap gap-2 mt-4">
-          @if (site.registration.open) {
+          @if (site().registration.open) {
             <a class="btn btn-accent btn-lg btn-icon" routerLink="/register"><i class="bi bi-pencil-square" aria-hidden="true"></i> Register as a player</a>
           }
           <a class="btn btn-outline-light btn-lg btn-icon" routerLink="/players"><i class="bi bi-people" aria-hidden="true"></i> View players</a>
         </div>
-        @if (site.registration.open) {
-          <p class="hero-note"><i class="bi bi-circle-fill text-success" aria-hidden="true"></i> Registrations are open for {{ site.season }}</p>
+        @if (site().registration.open) {
+          <p class="hero-note"><i class="bi bi-circle-fill text-success" aria-hidden="true"></i> Registrations are open for {{ site().season }}</p>
         }
       </div>
       <div class="col-lg-5 text-center d-none d-lg-block">
-        <img class="hero-badge" src="assets/img/npl-logo.png" alt="{{ site.name }} {{ site.season }} {{ site.year }} badge" width="334" height="320">
+        <img class="hero-badge" [src]="branding.logo()" alt="{{ site().name }} {{ site().season }} {{ site().year }} badge" width="334" height="320">
       </div>
     </div>
   </div>
@@ -67,7 +67,7 @@
       <div>
         <span class="eyebrow">Player pool</span>
         <h2>Recently approved players</h2>
-        <p>Every approved player goes into the {{ site.year }} auction.</p>
+        <p>Every approved player goes into the {{ site().year }} auction.</p>
       </div>
       <a class="btn btn-outline-primary btn-icon" routerLink="/players">All players <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
     </div>
@@ -100,7 +100,7 @@
           <h2>Key dates</h2>
         </div>
         <ol class="timeline list-unstyled">
-          @for (t of site.timeline; track t.label) {
+          @for (t of site().timeline; track t.label) {
             <li>
               <span class="dot"><i class="bi {{ t.icon }}" aria-hidden="true"></i></span>
               <div><strong>{{ t.label }}</strong><span class="d-block text-muted-npl small">{{ t.date }}</span></div>
@@ -112,7 +112,7 @@
         <div class="live-card">
           <span class="eyebrow">Match centre</span>
           <h2 class="h3 mt-2">Live scores & scorecards</h2>
-          <p class="text-white-50">Every NPL match is scored ball by ball by our official scorers. Follow live scores, scorecards and the points table here.</p>
+          <p class="text-white-50">Every {{ site().shortName }} match is scored ball by ball by our official scorers. Follow live scores, scorecards and the points table here.</p>
           <div class="d-flex flex-wrap gap-2">
             <a class="btn btn-accent btn-icon" routerLink="/fixtures"><i class="bi bi-calendar-event" aria-hidden="true"></i> Fixtures</a>
             <a class="btn btn-outline-light btn-icon" routerLink="/live"><i class="bi bi-broadcast" aria-hidden="true"></i> Live scores</a>
@@ -142,7 +142,7 @@
 <section class="section cta-band">
   <div class="container text-center">
     <h2 class="display-6">Think you've got what it takes?</h2>
-    <p class="lead text-white-50 mx-auto" style="max-width: 36rem">Register for {{ site.brand }} and put your name in front of every franchise owner.</p>
+    <p class="lead text-white-50 mx-auto" style="max-width: 36rem">Register for {{ site().brand }} and put your name in front of every franchise owner.</p>
     <a class="btn btn-accent btn-lg btn-icon mt-2" routerLink="/register"><i class="bi bi-pencil-square" aria-hidden="true"></i> Start registration</a>
   </div>
 </section>

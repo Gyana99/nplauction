@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, startWith, map } from 'rxjs';
 import { SITE } from '../../core/config/site-content';
+import { BrandingService } from '../../core/services/branding.service';
 import {
   BATTING_STYLES, BOWLING_STYLES, GENDERS, INDIAN_STATES, PLAYER_TYPES, showsBatting, showsBowling,
 } from '../../core/config/options';
@@ -33,7 +34,7 @@ export class RegisterComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
-  protected readonly site = SITE;
+  protected readonly site = inject(BrandingService).site;
   protected readonly reg = SITE.registration;
   protected readonly prevLabel = SITE.registration.previousSeasonLabel;
   protected readonly opts = { types: PLAYER_TYPES, batting: BATTING_STYLES, bowling: BOWLING_STYLES, genders: GENDERS, states: INDIAN_STATES };

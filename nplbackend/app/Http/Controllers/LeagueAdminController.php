@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AuctionPresentation;
 use App\Support\Settings;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -169,6 +170,7 @@ class LeagueAdminController extends Controller
             Settings::set($key, (string) (int) $val);
             $changed[] = $key;
         }
+        if (in_array('season_year', $changed, true)) AuctionPresentation::contentChanged();
         return response()->json(['status' => true, 'message' => $changed ? 'Settings updated' : 'Nothing to update', 'updated' => $changed, 'data' => Settings::all()]);
     }
 }

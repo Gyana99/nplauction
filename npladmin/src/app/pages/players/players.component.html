@@ -3,7 +3,12 @@
     <h1>Players</h1>
     <p>Review registrations and track every player through the auction.</p>
   </div>
-  <button type="button" class="btn btn-outline-primary btn-icon" (click)="load()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh</button>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-accent btn-icon" (click)="pdf()" [disabled]="pdfBusy() || !rows().length">
+      @if (pdfBusy()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Creating PDF… } @else { <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Download PDF ({{ rows().length }}) }
+    </button>
+    <button type="button" class="btn btn-outline-primary btn-icon" (click)="load()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh</button>
+  </div>
 </div>
 
 <section class="panel">

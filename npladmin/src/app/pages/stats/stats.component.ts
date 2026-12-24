@@ -5,6 +5,7 @@ import { forkJoin } from 'rxjs';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { BrandingService } from '../../core/services/branding.service';
 import { UiService } from '../../core/services/ui.service';
 import { PlayerStats, TeamStats, Tournament } from '../../core/models/models';
 import { AvatarComponent } from '../../shared/avatar.component';
@@ -80,6 +81,7 @@ export class StatsComponent implements OnInit {
   readonly tabParam = input<string | undefined>(undefined, { alias: 'tab' });
   protected readonly api = inject(AdminApiService);
   private readonly ui = inject(UiService);
+  private readonly branding = inject(BrandingService);
   protected readonly tabs: { v: Tab; l: string }[] = [
     { v: 'leaders', l: 'Leaders' }, { v: 'batting', l: 'Batting' }, { v: 'bowling', l: 'Bowling' }, { v: 'teams', l: 'Teams' },
   ];
@@ -164,7 +166,7 @@ export class StatsComponent implements OnInit {
     const doc = new jsPDF({ orientation: 'landscape' });
     const t = this.tournaments().find((x) => x.id === this.tid)?.name ?? 'Latest tournament';
     doc.setFontSize(14);
-    doc.text(`NPL statistics — ${t}`, 14, 14);
+    doc.text(`${this.branding.brand()} statistics — ${t}`, 14, 14);
     let y = 22;
     for (const tb of this.exportTables()) {
       doc.setFontSize(11);

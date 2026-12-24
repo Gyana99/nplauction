@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from 'src/environments/environment';
-import { ApiResult, BidLog, Fixture, FixtureSetup, Player, PlayerStats, Settings, StaffAccount, StandingRow, Team, TeamStats, Tournament } from '../models/models';
+import { ApiResult, BidLog, Fixture, FixtureSetup, Organiser, Player, PlayerStats, Settings, StaffAccount, StandingRow, Team, TeamStats, Tournament } from '../models/models';
 import { MatchListItem, MatchRecord, MatchState, MatchSummary } from '../../scoring/models';
 
 /**
@@ -17,6 +17,8 @@ export class AdminApiService {
     player: `${this.api}storage/uploads/playerimage/`,
     logo: `${this.api}storage/uploads/logo/`,
     owner: `${this.api}storage/uploads/owner/`,
+    organiser: `${this.api}storage/uploads/organiser/`,
+    presentation: `${this.api}storage/uploads/presentation/`,
   };
 
   private post<T = ApiResult>(path: string, body: unknown = {}): Observable<T> {
@@ -56,7 +58,7 @@ export class AdminApiService {
     return this.post<{ status: boolean; version: number }>('auction/live', body);
   }
   auctionLive() {
-    return this.http.get<{ status: boolean; data: { phase: string; session?: 'not_started' | 'live' | 'completed'; paused: boolean; bid: number | null; player: { id: number } | null; team: { id: number } | null } }>(`${this.api}public/auction/live`).pipe(map((r) => r.data));
+    return this.http.get<{ status: boolean; data: { phase: string; session?: 'not_started' | 'live' | 'completed'; paused: boolean; bid: number | null; player: { id: number; auctionCategory?: { name: string; color: string } | null } | null; team: { id: number } | null } }>(`${this.api}public/auction/live`).pipe(map((r) => r.data));
   }
   bidHistory(limit = 30): Observable<BidLog[]> {
     return this.post<ApiResult<BidLog[]>>('bidHistory', { limit }).pipe(map((r) => r.data ?? []));
@@ -74,6 +76,15 @@ export class AdminApiService {
     return this.post<ApiResult<Settings>>('getSettings').pipe(map((r) => r.data ?? {}));
   }
   updateSettings(body: Record<string, number>) { return this.post<ApiResult<Settings>>('updateSettings', body); }
+
+  // ---------- Organising committee (each change returns the new list) ----------
+  organisers(): Observable<Organiser[]> {
+    return this.http.get<ApiResult<Organiser[]>>(`${this.api}organisers`).pipe(map((r) => r.data ?? []));
+  }
+  saveOrganiser(body: object) { return this.post<ApiResult<Organiser[]>>('organisers/save', body); }
+  setOrganiserStatus(id: number, change: { is_active?: boolean; show_in_presentation?: boolean }) { return this.post<ApiResult<Organiser[]>>('organisers/status', { id, ...change }); }
+  reorderOrganisers(ids: number[]) { return this.post<ApiResult<Organiser[]>>('organisers/reorder', { ids }); }
+  deleteOrganiser(id: number) { return this.post<ApiResult<Organiser[]>>('organisers/delete', { id }); }
 
   // ---------- Team owner ----------
   myTeam() {

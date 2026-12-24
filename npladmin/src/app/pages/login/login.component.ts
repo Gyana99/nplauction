@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { BrandingService } from '../../core/services/branding.service';
 import { UiService } from '../../core/services/ui.service';
 import { AuthService, LoginResponse } from '../../services/auth.service';
 
@@ -20,6 +21,7 @@ export class LoginComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   protected readonly ui = inject(UiService);
+  protected readonly branding = inject(BrandingService);
 
   protected readonly captcha = signal('');
   protected readonly busy = signal(false);

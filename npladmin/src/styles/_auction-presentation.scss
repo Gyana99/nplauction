@@ -1,0 +1,156 @@
+// Auction presentation (app-auction-presentation): projector / LED wall / TV, 16:9.
+// Global partial like _auction-display.scss. Every size is in em of --u, which is 1% of the width of the largest
+// 16:9 box that fits the screen, so a slide looks the same from a laptop to a 4K wall and never overflows.
+$ap-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+
+app-auction-presentation {
+  & {
+    --u: min(1vw, 1.7778vh);
+    position: fixed; inset: 0; z-index: 1070; display: block; overflow: hidden; color: #fff;
+    background: var(--npl-navy-950); font: 400 var(--u)/1.35 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+  }
+  &.idle-cursor { cursor: none; }
+  .ap { position: absolute; inset: 0; display: grid; place-items: center; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  h1, h2, p { margin: 0; }
+  h1, h2 { font-family: $ap-display; font-weight: 800; text-transform: uppercase; line-height: .98; overflow-wrap: anywhere; }
+
+  // ---------- Stadium at night: floodlit stand, two slow spotlights, the pitch ----------
+  .ap-bg {
+    position: absolute; inset: 0; overflow: hidden;
+    background:
+      radial-gradient(ellipse 45% 55% at 0 0, rgba(190, 215, 255, .22), transparent 70%),
+      radial-gradient(ellipse 45% 55% at 100% 0, rgba(190, 215, 255, .22), transparent 70%),
+      linear-gradient(180deg, var(--npl-navy-900) 0%, var(--npl-navy-800) 52%, var(--npl-navy-950) 100%);
+  }
+  .ap-bg i { position: absolute; display: block; }
+  .photo-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .38; }
+  .crowd {
+    left: 0; right: 0; top: 34%; height: 34%; opacity: .3;
+    background: radial-gradient(circle, rgba(255, 255, 255, .55) 0 1px, transparent 1.6px) 0 0 / 1.3em 1.1em,
+                radial-gradient(circle, rgba(244, 122, 32, .6) 0 1px, transparent 1.6px) .6em .5em / 2.9em 1.9em;
+    mask-image: linear-gradient(transparent, #000 45%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 45%, transparent);
+  }
+  .beam {
+    top: -12%; width: 46em; height: 130%; transform-origin: 50% 0; will-change: transform;
+    background: linear-gradient(180deg, rgba(255, 236, 200, .2), transparent 75%); clip-path: polygon(48% 0, 52% 0, 100% 100%, 0 100%);
+  }
+  .beam.left { left: -14em; transform: rotate(-24deg); animation: ap-sweep-l 14s ease-in-out infinite alternate; }
+  .beam.right { right: -14em; transform: rotate(24deg); animation: ap-sweep-r 17s ease-in-out infinite alternate; }
+  .pitch {
+    left: -20%; right: -20%; bottom: -34%; height: 58%; border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 20%, rgba(30, 158, 90, .5), rgba(21, 130, 74, .22) 45%, transparent 70%);
+    border-top: 2px solid rgba(255, 255, 255, .1);
+  }
+
+  .frame { position: relative; width: 100em; height: 56.25em; padding: 3em 5em 4em; display: grid; }
+  .ap-loading { position: relative; font-size: 2em; color: #b6c3d8; }
+
+  // ---------- 1. Welcome ----------
+  .welcome, .announce { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 0; min-width: 0; > * { flex: none; max-width: 100%; } }
+  // The logo gives way when the texts are long.
+  .welcome .logo, .announce .logo { flex: 0 1 15em; min-height: 5em; }
+  .logo { width: 24em; object-fit: contain; filter: drop-shadow(0 .6em 2em rgba(0, 0, 0, .5)); }
+  .eyebrow { margin-top: .9em; color: var(--npl-gold); font-weight: 700; font-size: 1.9em; letter-spacing: .2em; text-transform: uppercase; }
+  .welcome h1 { margin-top: .12em; text-wrap: balance; text-shadow: 0 .05em .3em rgba(0, 0, 0, .45); }
+  .tagline { margin-top: .5em; font-size: 2.2em; font-style: italic; color: #dce6f5; max-width: 36em; }
+  .title-band {
+    margin-top: .8em; padding: .22em 1.3em .28em; background: var(--npl-orange); font: 800 3.4em/1.1 $ap-display;
+    letter-spacing: .08em; text-transform: uppercase; clip-path: polygon(2.5% 0, 100% 0, 97.5% 100%, 0 100%);
+  }
+  .message { margin-top: .9em; font-size: 2em; color: #dce6f5; max-width: 40em; white-space: pre-line; }
+
+  // ---------- 2 / 3. Card slides ----------
+  .deck { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 2em; min-height: 0; min-width: 0; }
+  .deck header { display: flex; align-items: center; gap: 1.6em; border-bottom: .2em solid var(--npl-orange); padding-bottom: 1.1em; }
+  .deck header img { width: 7em; height: 5.4em; object-fit: contain; }
+  .deck header h1 { font-size: 5.2em; }
+  .pager { margin-left: auto; font: 700 2em $ap-display; color: var(--npl-gold); }
+
+  .people { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 19em)); justify-content: center; align-content: center; gap: 2.2em; }
+  .person, .team {
+    display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; border-radius: 1.2em;
+    background: linear-gradient(180deg, rgba(27, 55, 102, .92), rgba(11, 27, 54, .94)); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 1.2em 3em rgba(0, 0, 0, .4);
+  }
+  .portrait { display: block; flex: none; overflow: hidden; background: linear-gradient(160deg, var(--npl-navy-700), var(--npl-navy-900)); }
+  .portrait img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+  .portrait svg { width: 100%; height: 100%; fill: rgba(255, 255, 255, .28); display: block; }
+  strong, h2, .role, q { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  strong { font-weight: 700; line-height: 1.12; }
+  .role { color: var(--npl-gold); font-weight: 600; font-size: 1.45em; }
+
+  .person > *, .team > * { flex: none; }
+  .person { padding: 0 1em 1.5em; overflow: hidden; }
+  .people:not(.two-rows) strong { -webkit-line-clamp: 4; }
+  .person .portrait { width: calc(100% + 2em); margin: 0 -1em 1.3em; height: 21em; border-bottom: .3em solid var(--npl-orange); }
+  .person .role { margin-top: .35em; }
+  .two-rows { gap: 1.6em 2em; grid-template-columns: repeat(var(--cols), minmax(0, 17em)); }
+  .two-rows .portrait { height: 11em; margin-bottom: .8em; }
+  .two-rows .person { padding-bottom: .9em; font-size: .88em; }
+
+  .teams { display: flex; justify-content: center; align-items: stretch; gap: 2em; }
+  .team { position: relative; flex: 0 1 21em; padding: 1.5em 1.2em 1.2em; border-top: .5em solid var(--accent); overflow: hidden; }
+  .team::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 90% 45% at 50% 0, var(--accent), transparent); opacity: .3; }
+  .team > * { position: relative; }
+  .crest { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: #fff; color: var(--npl-navy-900); font-family: $ap-display; font-weight: 800; }
+  .crest img { width: 100%; height: 100%; object-fit: contain; }
+  .team .crest { width: 3.5em; height: 3.5em; font-size: 2em; box-shadow: 0 0 0 .12em var(--accent); }
+  .team .name { display: grid; place-content: center; min-height: 5.8em; margin: .7em 0; width: 100%; }
+  .team .portrait { width: 11.5em; height: 11.5em; border-radius: 50%; border: .3em solid var(--accent); margin-bottom: 1em; }
+  .team .role { margin-top: .2em; -webkit-line-clamp: 1; }
+  .team q { margin-top: auto; padding-top: .7em; font-size: 1.4em; font-style: italic; color: #dce6f5; }
+
+  // ---------- 4. Announcement ----------
+  .announce .logo { width: 16em; flex-basis: 9em; }
+  .announce h1 { margin-top: .15em; text-wrap: balance; color: #fff; text-shadow: 0 0 .35em rgba(244, 122, 32, .75); }
+  .announce .message { margin-top: .7em; max-width: min(56em, 100%); }
+  .mini-teams { margin-top: 2.6em; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2em 1.8em; }
+  .mini-teams li { display: flex; align-items: center; gap: .8em; padding: .5em 1.4em .5em .5em; border-radius: 5em; background: rgba(11, 27, 54, .82); border: 1px solid var(--accent); font-size: 1.5em; font-weight: 700; }
+  .mini-teams .crest { width: 2.6em; height: 2.6em; font-size: 1em; }
+  .mini-teams.many { gap: .7em 1em; margin-top: 1.6em; }
+  .mini-teams.many li { font-size: 1.1em; }
+  .credits { margin-top: 1.6em; font-size: 1.5em; color: #dce6f5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .credits b { color: var(--npl-gold); margin-right: .8em; }
+  .credits span + span::before { content: '·'; margin: 0 .6em; color: var(--npl-orange); }
+
+  // ---------- Small overlays ----------
+  .dots { position: absolute; bottom: 1.5em; left: 50%; transform: translateX(-50%); display: flex; gap: .7em; }
+  .dots i { width: .8em; height: .8em; border-radius: 1em; background: rgba(255, 255, 255, .28); transition: width .3s, background-color .3s; }
+  .dots i.on { width: 2.4em; background: var(--npl-orange); }
+  .fs, .held, .offline {
+    position: absolute; z-index: 1090; display: inline-flex; align-items: center; gap: .5rem; padding: .6rem 1.2rem; min-height: 44px; border-radius: 99px;
+    font: 600 1rem Inter, system-ui, sans-serif; color: #fff; background: rgba(6, 16, 31, .85); border: 1px solid rgba(255, 255, 255, .35);
+  }
+  .fs, .held { opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .fs.show, .held.show { opacity: 1; pointer-events: auto; }
+  .fs { right: 1.25rem; bottom: 1.25rem; }
+  .fs:hover { background: var(--npl-orange); }
+  .fs:focus-visible { opacity: 1; pointer-events: auto; outline: 3px solid var(--npl-orange); outline-offset: 2px; }
+  .held { left: 1.25rem; bottom: 1.25rem; }
+  .offline { left: 1.25rem; top: 1.25rem; color: #ffb4a8; }
+
+  // ---------- Entrance: transform and opacity only ----------
+  .in { animation: ap-in .7s cubic-bezier(.2, .7, .2, 1) both; }
+  .d1 { animation-delay: .15s; } .d2 { animation-delay: .3s; } .d3 { animation-delay: .5s; } .d4 { animation-delay: .65s; } .d5 { animation-delay: .8s; }
+
+  // ---------- Portrait phones and tablets: the slide becomes a scrolling column ----------
+  @media (max-aspect-ratio: 1/1) {
+    & { --u: clamp(7px, 1.9vw, 16px); }
+    .ap { display: block; overflow: hidden auto; }
+    .ap-bg { position: fixed; }
+    .frame { width: 100%; height: auto; min-height: 100%; padding: 4em 2.5em 11em; }
+    .welcome .logo { flex: none; height: 15em; }
+    .announce .logo { flex: none; height: 9em; }
+    .deck { align-content: center; }
+    .deck header h1 { font-size: 4em; }
+    .people, .two-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dots { position: fixed; }
+    .fs, .held { position: fixed; }
+  }
+  @media (prefers-reduced-motion: reduce) { .beam { animation: none; } }
+}
+
+@keyframes ap-in { from { opacity: 0; transform: translateY(2em); } to { opacity: 1; transform: none; } }
+@keyframes ap-sweep-l { from { transform: rotate(-28deg); } to { transform: rotate(-12deg); } }
+@keyframes ap-sweep-r { from { transform: rotate(28deg); } to { transform: rotate(12deg); } }

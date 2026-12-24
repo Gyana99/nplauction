@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Support\AuctionLive;
+use App\Support\AuctionPool;
+use App\Support\EventStream;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Audience display for the auction.
@@ -15,13 +16,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class AuctionLiveController extends Controller
 {
-    /** How long one stream request stays open; the browser reconnects by itself (EventSource). */
-    private const STREAM_SECONDS = 25;
-    private const CHECK_MS = 400;
-
     /**
      * { phase: 'bidding' | 'idle', player_id?, bid?, team_id?, paused? }
      * SOLD and UNSOLD are never set here: the server sets them when the sale / unsold is recorded.
+     * Only one player at a time: while one is being auctioned another is refused (409). Once the season has player
+     * categories, players are put up through POST /auction-pool/start and only their bids are sent here.
      */
     public function update(Request $request)
     {
@@ -39,7 +38,10 @@ class AuctionLiveController extends Controller
                 return response()->json(['status' => false, 'message' => 'Session must be not_started, live or completed.'], 422);
             }
             $clear = $session === 'live' ? [] : ['phase' => 'idle', 'player_id' => null, 'bid' => null, 'team_id' => null, 'paused' => 0];
-            return $this->ok(AuctionLive::set(['session' => $session] + $clear, $by));
+            return AuctionPool::locked(function ($live, $active) use ($session, $clear, $by) {
+                if ($clear && $active) $this->cancelled($live, $active, $by);
+                return $this->ok(AuctionLive::set(['session' => $session] + $clear, $by));
+            });
         }
 
         // Pause / resume only: keep what is on screen (including a SOLD / UNSOLD result).
@@ -48,9 +50,17 @@ class AuctionLiveController extends Controller
         }
 
         if ($phase === 'idle') {
-            return $this->ok(AuctionLive::set(['phase' => 'idle', 'player_id' => null, 'bid' => null, 'team_id' => null, 'paused' => $paused], $by));
+            return AuctionPool::locked(function ($live, $active) use ($paused, $by) {
+                if ($active) $this->cancelled($live, $active, $by);
+                return $this->ok(AuctionLive::set(['phase' => 'idle', 'player_id' => null, 'bid' => null, 'team_id' => null, 'paused' => $paused], $by));
+            });
         }
 
+        return AuctionPool::locked(fn ($live, $active) => $this->bidding($request, $active, $paused, $by));
+    }
+
+    private function bidding(Request $request, ?object $active, bool $paused, ?int $by)
+    {
         $playerId = (int) $request->input('player_id');
         $player = DB::table('player_registration')->where('id', $playerId)->first(['id', 'status', 'auction_status', 'base_price']);
         if (!$player || (int) $player->status !== 1) {
@@ -58,6 +68,12 @@ class AuctionLiveController extends Controller
         }
         if ($player->auction_status === 'sold') {
             return response()->json(['status' => false, 'message' => 'This player has already been sold.'], 409);
+        }
+        if ($active && (int) $active->id !== $playerId) {
+            return response()->json(['status' => false, 'message' => AuctionPool::busy($active)], 409);
+        }
+        if (!$active && AuctionPool::inUse()) {
+            return response()->json(['status' => false, 'message' => 'This player is not being auctioned. Choose the player from the auction pool.'], 409);
         }
         $bid = $request->input('bid');
         if ($bid !== null && (!is_numeric($bid) || (int) $bid < 0 || (int) $bid > 100000000)) {
@@ -85,47 +101,18 @@ class AuctionLiveController extends Controller
             ->header('Cache-Control', 'no-store');
     }
 
-    /**
-     * Sends the state now (or only when it is newer than ?v= / Last-Event-ID) and again on every change,
-     * for STREAM_SECONDS, with a heartbeat comment so proxies keep the connection open.
-     */
+    /** The state now (or only when it is newer than ?v= / Last-Event-ID) and again on every change. */
     public function stream(Request $request)
     {
         $since = (int) ($request->header('Last-Event-ID') ?? $request->query('v', -1));
 
-        return new StreamedResponse(function () use ($since) {
-            @set_time_limit(self::STREAM_SECONDS + 15);
-            @ini_set('zlib.output_compression', '0');
-            while (ob_get_level() > 0) @ob_end_flush();
+        return EventStream::respond($since, [AuctionLive::class, 'version'], [AuctionLive::class, 'payload']);
+    }
 
-            $send = function (string $chunk) {
-                echo $chunk;
-                @flush();
-            };
-            // Reconnect after 1 s; 2 KB padding gets past buffers in some servers / browsers.
-            $send("retry: 1000\n:" . str_repeat(' ', 2048) . "\n\n");
-
-            $last = $since;
-            $end = microtime(true) + self::STREAM_SECONDS;
-            $beat = microtime(true);
-            while (microtime(true) < $end && !connection_aborted()) {
-                $v = AuctionLive::version();
-                if ($v !== $last) {
-                    $last = $v;
-                    $send("id: {$v}\nevent: state\ndata: " . json_encode(AuctionLive::payload()) . "\n\n");
-                    $beat = microtime(true);
-                } elseif (microtime(true) - $beat > 10) {
-                    $send(": ping\n\n");
-                    $beat = microtime(true);
-                }
-                usleep(self::CHECK_MS * 1000);
-            }
-        }, 200, [
-            'Content-Type' => 'text/event-stream',
-            'Cache-Control' => 'no-cache, no-store',
-            'X-Accel-Buffering' => 'no',
-            'Connection' => 'keep-alive',
-        ]);
+    /** Taken off the block without a result: kept in the audit log with the bid that was standing. */
+    private function cancelled(object $live, object $active, ?int $by): void
+    {
+        AuctionPool::audit('auction_cancelled', $by, (int) $active->id, null, ['bid' => $live->bid === null ? null : (int) $live->bid, 'team_id' => $live->team_id]);
     }
 
     private function ok(int $version)

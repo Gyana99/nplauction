@@ -25,6 +25,9 @@ class AuctionLiveTest extends TestCase
     {
         parent::setUp();
         $now = date('Y-m-d H:i:s');
+        // A season without player categories and nobody on the block (the pool rules have their own tests).
+        DB::table('auction_categories')->update(['deleted_at' => $now]);
+        DB::table('auction_live')->where('id', 1)->update(['phase' => 'idle', 'player_id' => null, 'bid' => null, 'team_id' => null]);
         $this->team = DB::table('team')->insertGetId(['team_name' => 'QA Lions', 'short_name' => 'QAL', 'amount' => 1000, 'logo' => 'qa-lions.png', 'status' => 1, 'created_at' => $now]);
         $this->team2 = DB::table('team')->insertGetId(['team_name' => 'QA Tigers', 'short_name' => 'QAT', 'amount' => 1000, 'logo' => null, 'status' => 1, 'created_at' => $now]);
         $this->player = DB::table('player_registration')->insertGetId([

@@ -3,6 +3,7 @@ import { RouterOutlet } from '@angular/router';
 import { SiteHeaderComponent } from './layout/site-header.component';
 import { SiteFooterComponent } from './layout/site-footer.component';
 import { ToastStackComponent } from './layout/toast-stack.component';
+import { BrandingService } from './core/services/branding.service';
 import { ThemeService } from './core/services/theme.service';
 
 @Component({
@@ -20,5 +21,6 @@ import { ThemeService } from './core/services/theme.service';
 export class AppComponent {
   constructor() {
     inject(ThemeService); // applies the saved theme on start
+    inject(BrandingService).start(); // name, logo and favicon from the admin's Branding settings
   }
 }

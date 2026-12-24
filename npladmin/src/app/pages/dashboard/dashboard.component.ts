@@ -5,7 +5,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { AuthService } from '../../services/auth.service';
-import { ORGANISERS } from '../../core/config/organisers';
 import { playerState } from '../../core/models/models';
 import { AvatarComponent } from '../../shared/avatar.component';
 
@@ -18,7 +17,8 @@ import { AvatarComponent } from '../../shared/avatar.component';
 export class DashboardComponent {
   protected readonly api = inject(AdminApiService);
   protected readonly auth = inject(AuthService);
-  protected readonly organisers = ORGANISERS;
+  /** Active committee members from Settings > Organiser management. */
+  protected readonly organisers = toSignal(this.api.organisers().pipe(map((l) => l.filter((o) => o.is_active)), catchError(() => of([]))), { initialValue: [] });
 
   private readonly data = toSignal(
     forkJoin({

@@ -2,7 +2,7 @@
   <div class="bg" aria-hidden="true"></div>
 
   <header class="top">
-    <img class="brand" src="assets/img/npl-logo.png" alt="" width="64" height="64">
+    <img class="brand" [src]="branding.logo()" alt="">
     <div class="tour">
       <strong>{{ title() }}</strong>
       @if (season()) { <span>Season {{ season() }}</span> }
@@ -23,7 +23,7 @@
     } @else if (phase() === 'idle' || !player()) {
       <!-- Waiting screen -->
       <section class="waiting">
-        <img class="big-logo" src="assets/img/npl-logo.png" alt="">
+        <img class="big-logo" [src]="branding.logo()" alt="">
         <p class="eyebrow">{{ title() }}@if (season()) { · Season {{ season() }} }</p>
         @switch (s()!.session) {
           @case ('completed') { <h1>Auction complete</h1><p class="wait-msg">Thank you for watching</p> }
@@ -54,6 +54,7 @@
 
             <div class="details">
               <span class="tag" [class.re]="p.reauction">{{ p.reauction ? 'Re-auction' : 'On the block' }}</span>
+              @if (p.auctionCategory; as c) { <span class="tag cat" [style.--c]="c.color">{{ c.name }}</span> }
               <h1 class="pname">{{ p.name }}</h1>
               @if (chips().length) {
                 <ul class="chips">@for (c of chips(); track c) { <li>{{ c }}</li> }</ul>
@@ -113,6 +114,7 @@
             <div class="res-body">
               <div class="stamp">{{ phase() === 'sold' ? 'Sold' : 'Unsold' }}</div>
               <h1 class="pname">{{ p.name }}</h1>
+              @if (p.auctionCategory; as c) { <span class="tag cat" [style.--c]="c.color">{{ c.name }}</span> }
               @if (phase() === 'sold') {
                 @if (team(); as t) {
                   <div class="buyer">
@@ -141,7 +143,7 @@
     <div class="paused" role="status"><div><i class="bi bi-pause-circle" aria-hidden="true"></i><h2>Auction paused</h2><p>We'll be back shortly</p></div></div>
   }
 
-  <div class="controls" [class.show]="controlsShown()">
+  @if (!hosted()) { <div class="controls" [class.show]="controlsShown()">
     @if (fsSupported) {
       <button type="button" (click)="toggleFullscreen()" [attr.aria-label]="fullscreen() ? 'Exit full screen' : 'Full screen'">
         <i class="bi" [class.bi-fullscreen-exit]="fullscreen()" [class.bi-arrows-fullscreen]="!fullscreen()" aria-hidden="true"></i>
@@ -151,5 +153,5 @@
     @if (embedded()) {
       <button type="button" (click)="close()"><i class="bi bi-x-lg" aria-hidden="true"></i><span>Back to auction</span></button>
     }
-  </div>
+  </div> }
 </div>

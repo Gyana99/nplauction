@@ -10,8 +10,11 @@
 
 .navbar-brand {
   display: flex; align-items: center; gap: 0.6rem; margin-right: 1.5rem;
-  img { flex: none; }
-  .brand-text { display: flex; flex-direction: column; line-height: 1.05; }
+  min-width: 0;
+  img { flex: none; object-fit: contain; }
+  // A long tournament name is cut with an ellipsis instead of breaking the menu.
+  .brand-text { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
+  strong, small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: min(19rem, calc(100vw - 10rem)); }
   strong { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.35rem; letter-spacing: 0.04em; }
   small { font-size: 0.7rem; color: #a9b8d0; letter-spacing: 0.02em; }
 }
@@ -37,7 +40,7 @@
 .nav-actions { display: flex; align-items: center; gap: 0.5rem; .btn { white-space: nowrap; } }
 @media (min-width: 1200px) { .nav-actions .btn-label-long { display: none; } }
 @media (min-width: 1200px) and (max-width: 1399.98px) {
-  .navbar-brand { margin-right: 0.75rem; small { display: none; } }
+  .navbar-brand { margin-right: 0.75rem; small { display: none; } strong { max-width: 11rem; } }
 }
 
 .btn-theme {

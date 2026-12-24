@@ -3,6 +3,7 @@ import { finalize, forkJoin } from 'rxjs';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { BrandingService } from '../../core/services/branding.service';
 import { UiService } from '../../core/services/ui.service';
 import { Player, Team } from '../../core/models/models';
 import { AvatarComponent } from '../../shared/avatar.component';
@@ -79,6 +80,7 @@ import { AvatarComponent } from '../../shared/avatar.component';
 export class PlayingXiComponent {
   private readonly api = inject(AdminApiService);
   private readonly ui = inject(UiService);
+  private readonly branding = inject(BrandingService);
 
   protected readonly squad = signal<Player[]>([]);
   protected readonly selected = signal<Player[]>([]);
@@ -134,7 +136,7 @@ export class PlayingXiComponent {
     doc.setFontSize(16);
     doc.text(`${this.team?.team_name ?? 'Team'} - Playing XI`, 14, 16);
     doc.setFontSize(9);
-    doc.text(`NPL 6 · generated ${new Date().toLocaleString('en-IN')}`, 14, 22);
+    doc.text(`${this.branding.brand()} · generated ${new Date().toLocaleString('en-IN')}`, 14, 22);
     autoTable(doc, {
       startY: 28,
       head: [['#', 'Player', 'Player ID', 'Type', 'Role', '']],

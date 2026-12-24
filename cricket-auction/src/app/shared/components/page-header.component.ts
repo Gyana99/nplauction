@@ -1,5 +1,6 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { BrandingService } from '../../core/services/branding.service';
 
 /** Navy header band used at the top of every inner page. */
 @Component({
@@ -16,7 +17,7 @@ import { RouterLink } from '@angular/router';
             <li class="breadcrumb-item active" aria-current="page">{{ crumb() || title() }}</li>
           </ol>
         </nav>
-        <span class="eyebrow">{{ eyebrow() }}</span>
+        <span class="eyebrow">{{ eyebrow() || branding.site().brand }}</span>
         <h1>{{ title() }}</h1>
         @if (subtitle()) { <p>{{ subtitle() }}</p> }
         <ng-content />
@@ -25,9 +26,10 @@ import { RouterLink } from '@angular/router';
   `,
 })
 export class PageHeaderComponent {
+  protected readonly branding = inject(BrandingService);
   readonly title = input.required<string>();
   readonly subtitle = input<string>('');
-  readonly eyebrow = input<string>('NPL 6');
+  readonly eyebrow = input<string | null | undefined>(); // the brand name when empty
   readonly crumb = input<string>('');
   readonly parent = input<{ label: string; path: string } | null>(null);
 }

@@ -3,14 +3,19 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { finalize } from 'rxjs';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { UiService } from '../../core/services/ui.service';
+import { BrandingSettingsComponent } from './branding-settings.component';
+import { OrganiserManagementComponent } from './organiser-management.component';
 
-/** Organiser: league rules that used to be hard-coded (purse, bid step, squad size, registration). */
+/** Organiser: branding, the organising committee, and league rules that used to be hard-coded (purse, bid step, squad size, registration). */
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, BrandingSettingsComponent, OrganiserManagementComponent],
   template: `
-    <div class="page-head"><div><h1>Settings</h1><p>League rules used by registration, the auction and team squads.</p></div></div>
+    <div class="page-head"><div><h1>Settings</h1><p>Branding, the organising committee and the league rules.</p></div></div>
+
+    <app-branding-settings class="d-block mb-4" />
+    <app-organiser-management class="d-block mb-4" />
 
     <form [formGroup]="form" (ngSubmit)="save()" novalidate>
       <div class="row g-4">

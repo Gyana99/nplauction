@@ -4,11 +4,13 @@ import { FormsModule, NonNullableFormBuilder, ReactiveFormsModule, Validators } 
 import { Router } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { BrandingService } from '../../core/services/branding.service';
 import { UiService } from '../../core/services/ui.service';
 import { AuthService } from '../../services/auth.service';
 import { Player, PlayerState, STATE_LABEL, Team, playerState } from '../../core/models/models';
 import { AvatarComponent } from '../../shared/avatar.component';
 import { ModalComponent } from '../../shared/modal.component';
+import { downloadPlayersPdf } from './players-pdf';
 
 type Tab = PlayerState | 'all';
 
@@ -22,6 +24,7 @@ export class PlayersComponent {
   protected readonly api = inject(AdminApiService);
   protected readonly auth = inject(AuthService);
   private readonly ui = inject(UiService);
+  private readonly branding = inject(BrandingService);
   private readonly router = inject(Router);
   private readonly fb = inject(NonNullableFormBuilder);
 
@@ -91,6 +94,21 @@ export class PlayersComponent {
   setTab(t: Tab): void { this.router.navigate([], { queryParams: { tab: t }, queryParamsHandling: 'merge' }); }
 
   photo(p: Player): string | null { return p.photo ? this.api.img.player + p.photo : null; }
+
+  protected readonly pdfBusy = signal(false);
+  /** Downloads the list as shown (tab, search and type filter): photo, name, mobile number, type. */
+  async pdf(): Promise<void> {
+    const tab = this.tabs.find((t) => t.key === this.activeTab())!;
+    this.pdfBusy.set(true);
+    try {
+      await downloadPlayersPdf(
+        this.rows().map((p) => ({ name: p.name, mobile: p.mobile_no ?? '', type: PlayersComponent.normType(p.type_of_player), photoUrl: this.photo(p) })),
+        { title: `Players - ${tab.label}${this.type() ? ` - ${this.type()}` : ''}`, brand: this.branding.brand(), fileName: `Players_${tab.label.replace(/ /g, '_')}.pdf` },
+      );
+    } catch {
+      this.ui.error('Could not create the PDF', 'Check your connection and try again.');
+    } finally { this.pdfBusy.set(false); }
+  }
 
   // ---------- Organiser actions ----------
   async approve(p: Player): Promise<void> {

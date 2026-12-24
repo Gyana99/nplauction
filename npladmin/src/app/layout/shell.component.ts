@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { AuthService, ROLE_LABEL, StaffRole } from '../services/auth.service';
+import { BrandingService } from '../core/services/branding.service';
 import { UiService } from '../core/services/ui.service';
 
 interface NavItem { label: string; path: string; icon: string; roles?: StaffRole[]; }
@@ -18,12 +19,18 @@ interface NavGroup { title: string; items: NavItem[]; }
 export class ShellComponent {
   protected readonly auth = inject(AuthService);
   protected readonly ui = inject(UiService);
+  protected readonly branding = inject(BrandingService);
   protected readonly open = signal(false);
 
   private readonly groups: NavGroup[] = [
     { title: 'Overview', items: [
       { label: 'Dashboard', path: '/dashboard', icon: 'bi-speedometer2' },
       { label: 'Players', path: '/players', icon: 'bi-people' },
+    ] },
+    { title: 'Pre-Auction Management', items: [
+      { label: 'Player Categories', path: '/pre-auction/categories', icon: 'bi-tags', roles: ['1', '4'] },
+      { label: 'Player Categorisation', path: '/pre-auction/categorisation', icon: 'bi-person-check', roles: ['1', '4'] },
+      { label: 'Auction Player Pool', path: '/pre-auction/pool', icon: 'bi-collection', roles: ['1', '4'] },
     ] },
     { title: 'Auction', items: [
       { label: 'Auction', path: '/auction', icon: 'bi-hammer', roles: ['1', '4'] },
