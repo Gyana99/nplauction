@@ -1,19 +1,22 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { Settings } from '../../core/models/models';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { UiService } from '../../core/services/ui.service';
 import { BrandingSettingsComponent } from './branding-settings.component';
 import { OrganiserManagementComponent } from './organiser-management.component';
+import { RegistrationControlComponent } from './registration-control.component';
 
 /** Organiser: branding, the organising committee, and league rules that used to be hard-coded (purse, bid step, squad size, registration). */
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [ReactiveFormsModule, BrandingSettingsComponent, OrganiserManagementComponent],
+  imports: [ReactiveFormsModule, BrandingSettingsComponent, OrganiserManagementComponent, RegistrationControlComponent],
   template: `
     <div class="page-head"><div><h1>Settings</h1><p>Branding, the organising committee and the league rules.</p></div></div>
 
+    <app-registration-control class="d-block mb-4" [settings]="saved()" (changed)="registrationChanged($event)" />
     <app-branding-settings class="d-block mb-4" />
     <app-organiser-management class="d-block mb-4" />
 
@@ -21,16 +24,8 @@ import { OrganiserManagementComponent } from './organiser-management.component';
       <div class="row g-4">
         <div class="col-lg-6">
           <section class="panel h-100">
-            <div class="panel-head"><h2>Registration</h2></div>
+            <div class="panel-head"><h2>Registration rules</h2></div>
             <div class="panel-body row g-3">
-              <div class="col-12">
-                <div class="form-check form-switch">
-                  <input class="form-check-input" type="checkbox" role="switch" id="s-open" [checked]="form.controls.registration_open.value === 1"
-                         (change)="form.controls.registration_open.setValue($any($event.target).checked ? 1 : 0); form.markAsDirty()">
-                  <label class="form-check-label" for="s-open">Registrations are open</label>
-                </div>
-                <div class="form-text">When off, the public form rejects new registrations.</div>
-              </div>
               <div class="col-12"><label class="form-label" for="s-closes">Close automatically at (Indian time)</label><input id="s-closes" type="datetime-local" class="form-control" formControlName="registration_closes_at">
                 <div class="form-text">Nobody can register from this moment on. To open again, choose a later time or clear it.</div></div>
               <div class="col-6"><label class="form-label" for="s-min">Minimum age</label><input id="s-min" type="number" class="form-control" formControlName="min_age"></div>
@@ -68,9 +63,11 @@ export class SettingsComponent {
   private readonly api = inject(AdminApiService);
   private readonly ui = inject(UiService);
   protected readonly saving = signal(false);
+  /** Settings as stored on the server. */
+  protected readonly saved = signal<Settings | null>(null);
   private readonly n = [Validators.required, Validators.min(0), Validators.pattern(/^\d+$/)];
   protected readonly form = inject(NonNullableFormBuilder).group({
-    registration_open: [1], registration_closes_at: [''], min_age: [15, this.n], max_age: [60, this.n], max_photo_mb: [5, [...this.n, Validators.min(1)]],
+    registration_closes_at: [''], min_age: [15, this.n], max_age: [60, this.n], max_photo_mb: [5, [...this.n, Validators.min(1)]],
     season_year: [2027, this.n], team_purse: [5000, this.n], bid_increment: [100, [...this.n, Validators.min(1)]],
     default_base_price: [50, this.n], squad_min: [11, this.n], squad_max: [15, [...this.n, Validators.min(1)]],
   });
@@ -80,6 +77,7 @@ export class SettingsComponent {
   load(): void {
     this.api.settings().subscribe({
       next: (s) => {
+        this.saved.set(s);
         const v: Record<string, number | string> = {};
         Object.keys(this.form.controls).forEach((k) => { if (s[k] !== undefined) v[k] = k === 'registration_closes_at' ? s[k] : Number(s[k]); });
         this.form.reset({ ...this.form.getRawValue(), ...v });
@@ -88,12 +86,19 @@ export class SettingsComponent {
     });
   }
 
+  /** Registration was stopped or started: keep other unsaved edits, but follow a cleared closing time. */
+  registrationChanged(s: Settings): void {
+    const before = this.saved()?.['registration_closes_at'] ?? '', after = s['registration_closes_at'] ?? '';
+    this.saved.set(s);
+    if (before !== after) this.form.controls.registration_closes_at.reset(String(after));
+  }
+
   save(): void {
     const v = this.form.getRawValue();
     if (this.form.invalid || v.min_age > v.max_age || v.squad_min > v.squad_max) { this.form.markAllAsTouched(); this.ui.error('Check the values', 'Minimums cannot exceed maximums.'); return; }
     this.saving.set(true);
     this.api.updateSettings(v).pipe(finalize(() => this.saving.set(false))).subscribe({
-      next: () => { this.ui.toast('Settings saved'); this.form.markAsPristine(); },
+      next: (r) => { if (r.data) this.saved.set(r.data); this.ui.toast('Settings saved'); this.form.markAsPristine(); },
       error: (e) => this.ui.error('Could not save settings', this.ui.apiMessage(e)),
     });
   }
