@@ -32,11 +32,12 @@
           <button type="button" class="btn btn-link" (click)="startOver()">Register another player</button>
         </div>
       </div>
-    } @else if (!reg.open) {
+    } @else if (!status.open()) {
       <div class="form-section text-center">
         <i class="bi bi-lock display-5 text-muted" aria-hidden="true"></i>
         <h2 class="mt-3">Registrations are closed</h2>
-        <p class="text-muted-npl">Registrations for {{ site().season }} are not open right now. Please check back later.</p>
+        <p class="text-muted-npl">Registrations for {{ site().season }} are closed. New registrations are no longer accepted.</p>
+        <a class="btn btn-outline-primary" routerLink="/login">Already registered? Check your status</a>
       </div>
     } @else {
       <!-- ===== Stepper ===== -->

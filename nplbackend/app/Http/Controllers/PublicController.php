@@ -103,7 +103,9 @@ class PublicController extends Controller
         $s = Settings::all();
         return response()->json(['status' => true, 'data' => [
             'season_year' => (int) $s['season_year'],
-            'registration_open' => $s['registration_open'] === '1',
+            'registration_open' => Settings::registrationOpen(),
+            'registration_closes_at' => Settings::registrationClosesAt()?->format(DATE_ATOM),
+            'registration_closes_in' => Settings::registrationClosesIn(),
             'min_age' => (int) $s['min_age'],
             'max_age' => (int) $s['max_age'],
             'max_photo_mb' => (int) $s['max_photo_mb'],

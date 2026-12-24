@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
 import { BrandingService } from '../../core/services/branding.service';
 import { LeagueService } from '../../core/services/league.service';
+import { RegistrationStatusService } from '../../core/services/registration-status.service';
 import { PlayerCardComponent } from '../../shared/components/player-card.component';
 
 @Component({
@@ -17,6 +18,7 @@ import { PlayerCardComponent } from '../../shared/components/player-card.compone
 export class HomeComponent {
   private readonly league = inject(LeagueService);
   protected readonly branding = inject(BrandingService);
+  protected readonly registration = inject(RegistrationStatusService);
   protected readonly site = this.branding.site;
   /** Tagline and introduction as two sentences. */
   protected readonly lead = computed(() => { const { tagline, intro } = this.site(); return `${tagline}${/[.!?…]$/.test(tagline) ? '' : '.'} ${intro}`; });

@@ -31,6 +31,8 @@ import { OrganiserManagementComponent } from './organiser-management.component';
                 </div>
                 <div class="form-text">When off, the public form rejects new registrations.</div>
               </div>
+              <div class="col-12"><label class="form-label" for="s-closes">Close automatically at (Indian time)</label><input id="s-closes" type="datetime-local" class="form-control" formControlName="registration_closes_at">
+                <div class="form-text">Nobody can register from this moment on. To open again, choose a later time or clear it.</div></div>
               <div class="col-6"><label class="form-label" for="s-min">Minimum age</label><input id="s-min" type="number" class="form-control" formControlName="min_age"></div>
               <div class="col-6"><label class="form-label" for="s-max">Maximum age</label><input id="s-max" type="number" class="form-control" formControlName="max_age"></div>
               <div class="col-6"><label class="form-label" for="s-photo">Max photo size (MB)</label><input id="s-photo" type="number" class="form-control" formControlName="max_photo_mb"></div>
@@ -68,8 +70,8 @@ export class SettingsComponent {
   protected readonly saving = signal(false);
   private readonly n = [Validators.required, Validators.min(0), Validators.pattern(/^\d+$/)];
   protected readonly form = inject(NonNullableFormBuilder).group({
-    registration_open: [1], min_age: [15, this.n], max_age: [60, this.n], max_photo_mb: [5, [...this.n, Validators.min(1)]],
-    season_year: [2026, this.n], team_purse: [5000, this.n], bid_increment: [100, [...this.n, Validators.min(1)]],
+    registration_open: [1], registration_closes_at: [''], min_age: [15, this.n], max_age: [60, this.n], max_photo_mb: [5, [...this.n, Validators.min(1)]],
+    season_year: [2027, this.n], team_purse: [5000, this.n], bid_increment: [100, [...this.n, Validators.min(1)]],
     default_base_price: [50, this.n], squad_min: [11, this.n], squad_max: [15, [...this.n, Validators.min(1)]],
   });
 
@@ -78,8 +80,8 @@ export class SettingsComponent {
   load(): void {
     this.api.settings().subscribe({
       next: (s) => {
-        const v: Record<string, number> = {};
-        Object.keys(this.form.controls).forEach((k) => { if (s[k] !== undefined) v[k] = Number(s[k]); });
+        const v: Record<string, number | string> = {};
+        Object.keys(this.form.controls).forEach((k) => { if (s[k] !== undefined) v[k] = k === 'registration_closes_at' ? s[k] : Number(s[k]); });
         this.form.reset({ ...this.form.getRawValue(), ...v });
       },
       error: (e) => this.ui.error('Could not load settings', this.ui.apiMessage(e)),

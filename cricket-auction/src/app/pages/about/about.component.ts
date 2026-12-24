@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BrandingService } from '../../core/services/branding.service';
+import { RegistrationStatusService } from '../../core/services/registration-status.service';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 
 @Component({
@@ -62,15 +63,18 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
             </div>
           }
         </div>
-        <div class="text-center mt-5">
-          <a class="btn btn-accent btn-lg" routerLink="/register">Register for {{ site().year }}</a>
-        </div>
+        @if (registration.open()) {
+          <div class="text-center mt-5">
+            <a class="btn btn-accent btn-lg" routerLink="/register">Register for {{ site().year }}</a>
+          </div>
+        }
       </div>
     </section>
   `,
 })
 export class AboutComponent {
   protected readonly branding = inject(BrandingService);
+  protected readonly registration = inject(RegistrationStatusService);
   protected readonly site = this.branding.site;
   protected readonly values = [
     { icon: 'bi-people', tone: '', title: 'Open to all', text: 'Any eligible local cricketer can register — talent decides, not connections.' },

@@ -36,7 +36,7 @@ class RegistrationController extends Controller
      */
     public function registration(Request $request)
     {
-        if (Settings::get('registration_open') !== '1') {
+        if (!Settings::registrationOpen()) {
             return response()->json(['status' => false, 'message' => 'Registrations are closed.'], 403);
         }
 

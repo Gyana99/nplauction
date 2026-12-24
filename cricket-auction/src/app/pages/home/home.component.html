@@ -7,13 +7,13 @@
         <h1 class="hero-title">{{ site().name }}</h1>
         <p class="hero-lead">{{ lead() }}</p>
         <div class="d-flex flex-wrap gap-2 mt-4">
-          @if (site().registration.open) {
+          @if (registration.open()) {
             <a class="btn btn-accent btn-lg btn-icon" routerLink="/register"><i class="bi bi-pencil-square" aria-hidden="true"></i> Register as a player</a>
           }
           <a class="btn btn-outline-light btn-lg btn-icon" routerLink="/players"><i class="bi bi-people" aria-hidden="true"></i> View players</a>
         </div>
-        @if (site().registration.open) {
-          <p class="hero-note"><i class="bi bi-circle-fill text-success" aria-hidden="true"></i> Registrations are open for {{ site().season }}</p>
+        @if (registration.open()) {
+          <p class="hero-note"><i class="bi bi-circle-fill text-success" aria-hidden="true"></i> Registrations are open for {{ site().season }}@if (registration.closesAt(); as at) { until {{ at }} }</p>
         }
       </div>
       <div class="col-lg-5 text-center d-none d-lg-block">
@@ -83,8 +83,10 @@
       <div class="empty-state">
         <i class="bi bi-people" aria-hidden="true"></i>
         <h3>No approved players yet</h3>
-        <p class="mb-3">Be one of the first — registrations are reviewed by the organising committee.</p>
-        <a class="btn btn-accent" routerLink="/register">Register now</a>
+        @if (registration.open()) {
+          <p class="mb-3">Be one of the first — registrations are reviewed by the organising committee.</p>
+          <a class="btn btn-accent" routerLink="/register">Register now</a>
+        }
       </div>
     }
   </div>
@@ -139,6 +141,7 @@
 }
 
 <!-- CTA -->
+@if (registration.open()) {
 <section class="section cta-band">
   <div class="container text-center">
     <h2 class="display-6">Think you've got what it takes?</h2>
@@ -146,3 +149,4 @@
     <a class="btn btn-accent btn-lg btn-icon mt-2" routerLink="/register"><i class="bi bi-pencil-square" aria-hidden="true"></i> Start registration</a>
   </div>
 </section>
+}

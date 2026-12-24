@@ -40,6 +40,23 @@ describe('AppComponent', () => {
     expect(document.querySelector('link[rel="icon"]')!.getAttribute('href')).toContain('a.svg');
   });
 
+  it('hides the registration button when registration closes', () => {
+    jasmine.clock().install();
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    const button = () => (fixture.nativeElement as HTMLElement).querySelector('app-site-header a[href="/register"]');
+    const answer = (data: object) => {
+      TestBed.inject(HttpTestingController).expectOne((r) => r.url.endsWith('public/settings')).flush({ status: true, data });
+      fixture.detectChanges();
+    };
+    answer({ registration_open: true, registration_closes_at: '2026-12-25T00:00:00+05:30', registration_closes_in: 60 });
+    expect(button()).not.toBeNull();
+    jasmine.clock().tick(61000); // asks the server again at the closing time
+    answer({ registration_open: false, registration_closes_at: '2026-12-25T00:00:00+05:30', registration_closes_in: 0 });
+    expect(button()).toBeNull();
+    jasmine.clock().uninstall();
+  });
+
   it('keeps the built-in branding when the request fails', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();

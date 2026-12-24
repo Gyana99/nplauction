@@ -155,7 +155,7 @@ class LeagueAdminController extends Controller
         return response()->json(['status' => true, 'data' => Settings::all()]);
     }
 
-    /** POST /updateSettings { key: value, ... } — only known keys, integers 0..1,000,000. */
+    /** POST /updateSettings { key: value, ... } — only known keys, integers 0..1,000,000; registration_closes_at is '' or 'Y-m-dTH:i' (Indian time). */
     public function updateSettings(Request $request)
     {
         $changed = [];
@@ -164,6 +164,16 @@ class LeagueAdminController extends Controller
                 continue;
             }
             $val = $request->input($key);
+            if ($key === 'registration_closes_at') {
+                $val = (string) $val;
+                $d = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $val);
+                if ($val !== '' && (!$d || $d->format('Y-m-d\TH:i') !== $val)) {
+                    return response()->json(['status' => false, 'message' => 'Enter a valid closing date and time.'], 422);
+                }
+                Settings::set($key, $val);
+                $changed[] = $key;
+                continue;
+            }
             if (!is_numeric($val) || (int) $val < 0 || (int) $val > 1000000) {
                 return response()->json(['status' => false, 'message' => "Invalid value for {$key}."], 422);
             }

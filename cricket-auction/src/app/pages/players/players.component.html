@@ -46,7 +46,7 @@
       <app-empty-state icon="bi-wifi-off" title="Couldn't load players" message="The server didn't respond. Please refresh the page or try again later." />
     } @else if (!players()!.length) {
       <app-empty-state icon="bi-people" title="No approved players yet" message="Approved players will appear here once the committee reviews registrations.">
-        <a class="btn btn-accent" routerLink="/register">Register now</a>
+        @if (registration.open()) { <a class="btn btn-accent" routerLink="/register">Register now</a> }
       </app-empty-state>
     } @else if (!filtered().length) {
       <app-empty-state icon="bi-search" title="No players match your filters" message="Try a different name, type or age group.">

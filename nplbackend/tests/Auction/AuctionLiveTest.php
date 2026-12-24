@@ -31,7 +31,7 @@ class AuctionLiveTest extends TestCase
         $this->team = DB::table('team')->insertGetId(['team_name' => 'QA Lions', 'short_name' => 'QAL', 'amount' => 1000, 'logo' => 'qa-lions.png', 'status' => 1, 'created_at' => $now]);
         $this->team2 = DB::table('team')->insertGetId(['team_name' => 'QA Tigers', 'short_name' => 'QAT', 'amount' => 1000, 'logo' => null, 'status' => 1, 'created_at' => $now]);
         $this->player = DB::table('player_registration')->insertGetId([
-            'registration_no' => 'QA-0001', 'season_year' => 2026, 'name' => 'QA Test Player', 'mobile_no' => '9999900000', 'email' => 'qa.private@example.com',
+            'registration_no' => 'QA-0001', 'season_year' => (int) DB::table('settings')->where('key', 'season_year')->value('value'), 'name' => 'QA Test Player', 'mobile_no' => '9999900000', 'email' => 'qa.private@example.com',
             'address' => 'Secret street 1', 'age' => 24, 'dob' => '2002-01-01', 'photo' => 'qa.jpg', 'base_price' => 50, 'occupied_price' => 0, 'status' => 1,
             'team' => 0, 'type_of_player' => 'All-rounder', 'category' => 'A', 'batting_style' => 'Right-hand bat', 'bowling_style' => 'Right-arm medium',
             'previous_team' => 'Old Club XI', 'previous_tournament' => 'NPL 2025', 'prev_matches' => 9, 'prev_runs' => 312, 'prev_wickets' => 11,
@@ -161,7 +161,7 @@ class AuctionLiveTest extends TestCase
 
         // Another sale undone while a different player is on the block: the block stays.
         $this->json('POST', '/updateBiding', ['player_id' => $this->player, 'team_id' => $this->team, 'bid_amount' => 200], self::as('1'));
-        $other = DB::table('player_registration')->insertGetId(['registration_no' => 'QA-0002', 'season_year' => 2026, 'name' => 'QA Two', 'base_price' => 50,
+        $other = DB::table('player_registration')->insertGetId(['registration_no' => 'QA-0002', 'season_year' => (int) DB::table('settings')->where('key', 'season_year')->value('value'), 'name' => 'QA Two', 'base_price' => 50,
             'occupied_price' => 0, 'status' => 1, 'team' => 0, 'password_hash' => 'x', 'created_at' => date('Y-m-d H:i:s')]);
         $this->setLive(['phase' => 'bidding', 'player_id' => $other]);
         $this->json('POST', '/undoSale', ['player_id' => $this->player], self::as('1'));

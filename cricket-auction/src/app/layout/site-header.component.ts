@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { BrandingService } from '../core/services/branding.service';
+import { RegistrationStatusService } from '../core/services/registration-status.service';
 import { ThemeService } from '../core/services/theme.service';
 import { PlayerAuthService } from '../core/services/player-auth.service';
 
@@ -19,6 +20,7 @@ export class SiteHeaderComponent {
   protected readonly brand = inject(BrandingService);
   protected readonly theme = inject(ThemeService);
   protected readonly playerAuth = inject(PlayerAuthService);
+  protected readonly registration = inject(RegistrationStatusService);
   protected readonly menuOpen = signal(false);
   protected readonly scrolled = signal(false);
 

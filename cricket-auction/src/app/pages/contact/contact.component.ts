@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SITE } from '../../core/config/site-content';
+import { RegistrationStatusService } from '../../core/services/registration-status.service';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 
 @Component({
@@ -51,8 +52,10 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
             <div class="npl-card p-4 h-100 text-center d-flex flex-column justify-content-center">
               <i class="bi bi-pencil-square display-5 text-success" aria-hidden="true"></i>
               <h2 class="h4 mt-2">Ready to play?</h2>
-              <p class="text-muted-npl">Registration takes about 5 minutes.</p>
-              <a class="btn btn-accent" routerLink="/register">Register now</a>
+              @if (registration.open()) {
+                <p class="text-muted-npl">Registration takes about 5 minutes.</p>
+                <a class="btn btn-accent" routerLink="/register">Register now</a>
+              } @else { <p class="text-muted-npl mb-0">Registrations are closed.</p> }
             </div>
           </div>
         </div>
@@ -61,6 +64,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
   `,
 })
 export class ContactComponent {
+  protected readonly registration = inject(RegistrationStatusService);
   protected open = 0;
   protected readonly cards = [
     { icon: 'bi-geo-alt', tone: '', label: 'Venue', value: SITE.contact.venue, href: '' },

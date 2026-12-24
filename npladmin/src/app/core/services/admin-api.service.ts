@@ -75,7 +75,7 @@ export class AdminApiService {
   settings(): Observable<Settings> {
     return this.post<ApiResult<Settings>>('getSettings').pipe(map((r) => r.data ?? {}));
   }
-  updateSettings(body: Record<string, number>) { return this.post<ApiResult<Settings>>('updateSettings', body); }
+  updateSettings(body: Record<string, number | string>) { return this.post<ApiResult<Settings>>('updateSettings', body); }
 
   // ---------- Organising committee (each change returns the new list) ----------
   organisers(): Observable<Organiser[]> {

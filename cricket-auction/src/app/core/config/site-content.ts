@@ -7,8 +7,8 @@ export const SITE = {
   /** Brand shown in the header, footer, page titles and badges. */
   brand: 'NPL 6',
   name: 'Narendrapur Prativa League',
-  season: 'Season 5',
-  year: 2026,
+  season: 'Season 6',
+  year: 2027,
   tagline: 'Where local talent becomes league legend.',
   intro:
     'NPL brings the best cricketers of the region together for a season of competitive, ' +

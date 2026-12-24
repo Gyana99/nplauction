@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
 import { AGE_FILTERS, PLAYER_TYPES } from '../../core/config/options';
 import { LeagueService } from '../../core/services/league.service';
+import { RegistrationStatusService } from '../../core/services/registration-status.service';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { PlayerCardComponent } from '../../shared/components/player-card.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
@@ -18,6 +19,7 @@ import { EmptyStateComponent } from '../../shared/components/empty-state.compone
 })
 export class PlayersComponent {
   private readonly league = inject(LeagueService);
+  protected readonly registration = inject(RegistrationStatusService);
   protected readonly types = PLAYER_TYPES;
   protected readonly ageFilters = AGE_FILTERS;
   protected readonly pageSize = 12;
